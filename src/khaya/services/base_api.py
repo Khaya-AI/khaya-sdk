@@ -38,6 +38,9 @@ _USER_AGENT = f"khaya-python/{version('khaya')} python/{platform.python_version(
 # and the server may still be processing it, so a retry can bill twice.
 _AMBIGUOUS_TIMEOUTS = (httpx.ReadTimeout, httpx.WriteTimeout)
 
+# Reads that change nothing and cost nothing, so a timeout is safe to retry.
+_IDEMPOTENT_METHODS = frozenset({"GET", "HEAD"})
+
 # Upper bound on a server-supplied Retry-After delay. Without a cap, a
 # misconfigured or hostile server can block the caller indefinitely.
 MAX_RETRY_AFTER_SECONDS = 60.0
@@ -85,10 +88,22 @@ def _detail_message(detail: dict[str, Any], status: int) -> str:
     return str(code) if code else f"HTTP {status}"
 
 
+def _validation_detail(item: dict[str, Any]) -> dict[str, Any]:
+    """Convert one FastAPI validation error to the platform's detail shape."""
+    location = [str(part) for part in item.get("loc", []) if part not in ("body", "query")]
+    return {"code": item.get("type"), "message": item.get("msg"), "target": ".".join(location)}
+
+
 def _parse_platform_detail(detail: Any, status: int) -> dict[str, Any]:
     """Parse the platform gateway's ``{"detail": ...}`` envelope."""
     if isinstance(detail, str):
         return {"message": detail}
+    if isinstance(detail, list):
+        # FastAPI's own 422 body: {"detail": [{"loc": [...], "msg": ..., "type": ...}]}.
+        return {
+            "message": "Request validation failed",
+            "details": [_validation_detail(item) for item in detail if isinstance(item, dict)],
+        }
     if not isinstance(detail, dict):
         return {"message": f"HTTP {status}"}
     details = detail.get("details")
@@ -235,7 +250,9 @@ def _connection_error(e: httpx.TransportError) -> APIConnectionError:
     return kind(f"Transport error: {e}", 0)
 
 
-def _timeout_message(timeout: float) -> str:
+def _timeout_message(timeout: float, method: str) -> str:
+    if method.upper() in _IDEMPOTENT_METHODS:
+        return f"Request timed out after {timeout:g}s on every attempt. Raise Settings.timeout."
     return (
         f"Request timed out after {timeout:g}s and was not retried, because the "
         "API may still have processed and billed it. Raise Settings.timeout "
@@ -412,9 +429,19 @@ class BaseApi:
             except APIError:
                 raise
             except _AMBIGUOUS_TIMEOUTS as e:
+                if method.upper() in _IDEMPOTENT_METHODS and attempt < total - 1:
+                    logger.warning(
+                        "Timed out on %s %s — retrying (attempt %d/%d)",
+                        method,
+                        url,
+                        attempt + 1,
+                        total,
+                    )
+                    self._sync_backoff(attempt)
+                    continue
                 logger.warning("Timed out, not retrying: %s %s", method, url)
                 timeout = kwargs.get("timeout", self.config.timeout)
-                raise APITimeoutError(_timeout_message(timeout), 0) from e
+                raise APITimeoutError(_timeout_message(timeout, method), 0) from e
             except httpx.TransportError as e:
                 if attempt < total - 1:
                     logger.warning(
@@ -494,9 +521,19 @@ class BaseApi:
             except APIError:
                 raise
             except _AMBIGUOUS_TIMEOUTS as e:
+                if method.upper() in _IDEMPOTENT_METHODS and attempt < total - 1:
+                    logger.warning(
+                        "Timed out on %s %s — retrying (attempt %d/%d)",
+                        method,
+                        url,
+                        attempt + 1,
+                        total,
+                    )
+                    await self._async_backoff(attempt)
+                    continue
                 logger.warning("Timed out, not retrying: %s %s", method, url)
                 timeout = kwargs.get("timeout", self.config.timeout)
-                raise APITimeoutError(_timeout_message(timeout), 0) from e
+                raise APITimeoutError(_timeout_message(timeout, method), 0) from e
             except httpx.TransportError as e:
                 if attempt < total - 1:
                     logger.warning(
