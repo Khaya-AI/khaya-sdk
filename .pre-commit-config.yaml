@@ -23,6 +23,8 @@ repos:
           - pydantic>=2.10.6
           - pydantic-settings>=2.7.1
           - httpx>=0.28.1
+          # The MCP server is checked strictly too, so its types must resolve.
+          - mcp>=2.0.0,<3
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

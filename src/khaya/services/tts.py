@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 import httpx
 
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 _WAV_MAGIC = b"RIFF"
 
 
-def _build_payload(text: str, language: str, speaker: str | None) -> dict:
+def _build_payload(text: str, language: str, speaker: str | None) -> dict[str, Any]:
     # .strip(): whitespace-only text is billed and returns invented speech.
     if not isinstance(text, str) or not text.strip() or not language:
         raise TTSGenerationError("Text and language are required", 400)
@@ -27,7 +28,7 @@ def _build_payload(text: str, language: str, speaker: str | None) -> dict:
             f"{', '.join(sorted(SUPPORTED_TTS_SPEAKERS))}",
             400,
         )
-    payload: dict = {"text": text, "language": language}
+    payload: dict[str, Any] = {"text": text, "language": language}
     if speaker is not None:
         # The wire field is speaker_id. Sending "speaker" is silently dropped:
         # the voice never changes and no error is raised.
