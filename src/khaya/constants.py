@@ -3,8 +3,7 @@ RETRY_ATTEMPTS = 3
 
 # Reference data for documentation and pickers — not used to validate input.
 # The API accepts several spellings per language (en-tw, en-twi, eng-twi all
-# mean Twi), so a whitelist rejects valid calls. SUPPORTED_TTS_SPEAKERS is the
-# one exception; see its note below.
+# mean Twi), so a whitelist rejects valid calls.
 #
 # The SDK calls v1 of each service. These lists come from whichever version
 # publishes a catalogue, then checked against v1.
@@ -77,8 +76,16 @@ SUPPORTED_ASR_LANGUAGES: frozenset[str] = frozenset(
         "wlx",  # Wali (was wal)
         "wol",  # Wolof (was wo)
         "yor",  # Yoruba
+        # Added by birim-asr@2. Not on production yet.
+        "lin",  # Lingala
+        "lug",  # Luganda
+        "ful",  # Fula
+        "kpo",  # Kposo
     }
 )
+
+# ASR languages that only the new ASR service accepts, until production has it.
+NEW_SERVICE_ASR_LANGUAGES: frozenset[str] = frozenset({"lin", "lug", "ful", "kpo"})
 
 # TTS languages, from /tts/v2/languages (/tts/v1/languages returns the same).
 # Some codes differ from ASR: Konkomba is lxn/xon here, xon_* for ASR.
@@ -119,7 +126,7 @@ SUPPORTED_TTS_LANGUAGES: frozenset[str] = frozenset(
     }
 )
 
-# From /tts/v1/speakers. Unlike the language lists this one IS enforced (see
-# khaya.services.tts): the set is closed, and the API silently falls back to
-# its default voice rather than erroring on a typo.
+# Voices of the default TTS model, multi, from /tts/v1/speakers. Reference data
+# only: voices depend on the model and language (volta-tts adds female_high for
+# Twi), and the API rejects an unknown voice with INVALID_SPEAKER.
 SUPPORTED_TTS_SPEAKERS: frozenset[str] = frozenset({"male_low", "male_high", "female"})
