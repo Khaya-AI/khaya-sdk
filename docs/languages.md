@@ -63,11 +63,59 @@ bidirectional with English as the pivot. The `pra-mt` model
 
 `pra-mt` covers 42 languages and translates between any two of them, for
 example `"hau-yor"`, with no English in between. It needs the new translation
-service, which is not on production yet. List its languages with:
+service, which is not on production yet.
+
+The list below is a snapshot from December 2026. For the current one, ask the
+API:
 
 ```python
 [(language.code, language.name) for language in khaya.languages("translation", model="pra-mt")]
 ```
+
+| Code | Language |
+|------|----------|
+| `atw` | Akuapem Twi |
+| `arb` | Arabic |
+| `bwu` | Buli |
+| `cmn` | Chinese |
+| `dga` | Dagaare |
+| `dag` | Dagbani |
+| `ada` | Dangme |
+| `eng` | English |
+| `ewe` | Ewe |
+| `fat` | Fante |
+| `fra` | French |
+| `gaa` | Ga |
+| `deu` | German |
+| `gpe` | Ghanaian Pidgin |
+| `gjn` | Gonja |
+| `gur` | Gurune |
+| `hau` | Hausa |
+| `ibo` | Igbo |
+| `xsm` | Kasem |
+| `kik` | Kikuyu |
+| `mer` | Kimeru |
+| `kin` | Kinyarwanda |
+| `lxn` | Konkomba (Likoonli) |
+| `xon` | Konkomba (Likpakpaanl) |
+| `kri` | Krio |
+| `kus` | Kusaal |
+| `lin` | Lingala |
+| `luo` | Luo |
+| `maw` | Mampruli |
+| `men` | Mende |
+| `pcm` | Nigerian Pidgin |
+| `nzi` | Nzema |
+| `por` | Portuguese |
+| `rus` | Russian |
+| `sna` | Shona |
+| `spa` | Spanish |
+| `swa` | Swahili |
+| `tem` | Temne |
+| `twi` | Twi |
+| `wlx` | Wali |
+| `wol` | Wolof |
+| `yor` | Yoruba |
 
 ## ASR languages
 

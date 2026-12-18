@@ -76,7 +76,7 @@ languages `pra-mt` accepts with `khaya.languages("translation", model="pra-mt")`
 from khaya import CustomTerms
 
 terms = CustomTerms(
-    phrases={"Good morning.": "Maakye!"},
+    phrases={"Good morning.": "Maakye."},
     glossary={"pineapple": "aborɔbɛ"},
     keep=["Kofi Annan"],
 )
@@ -97,6 +97,10 @@ result = khaya.translate(
     if "aborɔbɛ" not in result.text:
         ...  # fall back, or flag for review
     ```
+
+A matched phrase keeps the final punctuation of your input: with
+`{"Good morning.": "Maakye!"}`, translating `"Good morning."` returns
+`"Maakye."`. End each phrase's translation the way its source ends.
 
 Rules the API enforces:
 
