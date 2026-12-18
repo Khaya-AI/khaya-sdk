@@ -27,6 +27,8 @@ from .exceptions import (
 from .khaya_client import KhayaClient
 from .models import (
     CustomTerms,
+    Language,
+    ModelCatalogue,
     SegmentTiming,
     SynthesisResult,
     Timings,
@@ -55,6 +57,8 @@ __all__ = [
     "SegmentTiming",
     "SynthesisStream",
     "AsyncSynthesisStream",
+    "ModelCatalogue",
+    "Language",
     # Request options
     "CustomTerms",
     # Exceptions

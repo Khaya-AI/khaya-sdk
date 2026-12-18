@@ -4,12 +4,19 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from khaya.constants import RETRY_ATTEMPTS, TIMEOUT
 
-# Route of each service on the Khaya platform. The platform publishes a single
+# Root of each service on the Khaya platform. The platform publishes a single
 # API version, ``v1``, for every service, so there is nothing to select.
+API_ROOTS: dict[str, str] = {
+    "translation": "/translate/v1",
+    "asr": "/asr/v1",
+    "tts": "/tts/v1",
+}
+
+# The route that does each service's work.
 API_ENDPOINTS: dict[str, str] = {
-    "translation": "/translate/v1/translate",
-    "asr": "/asr/v1/transcribe",
-    "tts": "/tts/v1/synthesize",
+    "translation": f"{API_ROOTS['translation']}/translate",
+    "asr": f"{API_ROOTS['asr']}/transcribe",
+    "tts": f"{API_ROOTS['tts']}/synthesize",
 }
 
 
@@ -56,6 +63,12 @@ class Settings(BaseSettings):
         """Resolve each service to its full URL."""
         base_url = self.base_url.rstrip("/")
         return {service: f"{base_url}{path}" for service, path in API_ENDPOINTS.items()}
+
+    @property
+    def roots(self) -> dict[str, str]:
+        """Resolve each service to the full URL of its root, e.g. ``.../asr/v1``."""
+        base_url = self.base_url.rstrip("/")
+        return {service: f"{base_url}{path}" for service, path in API_ROOTS.items()}
 
 
 class DevSettings(Settings):
