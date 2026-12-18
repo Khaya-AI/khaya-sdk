@@ -36,7 +36,14 @@ def server():
 
 async def test_expected_tools_are_registered(server):
     names = {t.name for t in await server.list_tools()}
-    assert names == {"translate", "transcribe", "synthesize", "list_languages"}
+    assert names == {
+        "translate",
+        "transcribe",
+        "synthesize",
+        "list_languages",
+        "list_models",
+        "list_speakers",
+    }
 
 
 async def test_every_tool_has_a_description(server):
@@ -52,6 +59,8 @@ async def test_every_tool_has_a_description(server):
         ("transcribe", ["audio_path"]),
         ("synthesize", ["text", "output_path"]),
         ("list_languages", ["service"]),
+        ("list_models", ["service"]),
+        ("list_speakers", ["language"]),
     ],
 )
 async def test_required_arguments(server, tool_name, required):
@@ -69,6 +78,9 @@ async def test_enum_arguments_are_constrained(server):
     service = tools["list_languages"].input_schema["properties"]["service"]
     assert set(service["enum"]) == {"translation", "asr", "tts"}
 
+    audio_format = tools["synthesize"].input_schema["properties"]["audio_format"]
+    assert {"wav", "mp3", "ogg"} == set(audio_format["anyOf"][0]["enum"])
+
 
 # ---------------------------------------------------------------------------
 # Dispatch
@@ -78,7 +90,11 @@ async def test_enum_arguments_are_constrained(server):
 async def test_translate_returns_text(server, respx_mock):
     respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="Mema wo akwaaba"))
     result = await server.call_tool("translate", {"text": "Good morning"})
-    assert result.structured_content["result"] == "Mema wo akwaaba"
+    assert result.structured_content == {
+        "text": "Mema wo akwaaba",
+        "warnings": [],
+        "model": None,
+    }
 
 
 async def test_translate_defaults_to_iso_codes(server, respx_mock):
@@ -131,7 +147,7 @@ async def test_synthesize_writes_a_file_and_returns_its_path(server, respx_mock,
     result = await server.call_tool(
         "synthesize", {"text": "Me ho yɛ", "output_path": str(out), "language": "twi"}
     )
-    assert result.structured_content["result"] == str(out)
+    assert result.structured_content == {"path": str(out), "audio_format": "wav", "model": None}
     assert out.read_bytes() == WAV_BYTES
 
 
@@ -148,6 +164,130 @@ async def test_list_languages_refresh_reads_the_live_catalogue(server, respx_moc
     )
     result = await server.call_tool("list_languages", {"service": "asr", "refresh": True})
     assert result.structured_content["codes"] == ["twi"]
+
+
+async def test_translate_passes_model_and_custom_terms(server, respx_mock):
+    route = respx_mock.post(TRANSLATE_URL).mock(
+        return_value=httpx.Response(
+            200, json={"text": "x", "warnings": []}, headers={"X-Model": "pra-mt@1"}
+        )
+    )
+    result = await server.call_tool(
+        "translate",
+        {
+            "text": "Good morning.",
+            "language_pair": "hau-yor",
+            "model": "pra-mt",
+            "phrases": {"Good morning.": "Maakye!"},
+            "keep": ["Kofi Annan"],
+        },
+    )
+    body = json.loads(route.calls.last.request.content)
+    assert body["model"] == "pra-mt"
+    assert body["custom_terms"] == {"phrases": {"Good morning.": "Maakye!"}, "keep": ["Kofi Annan"]}
+    assert result.structured_content["model"] == "pra-mt@1"
+
+
+async def test_translate_without_terms_sends_none(server, respx_mock):
+    route = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
+    await server.call_tool("translate", {"text": "Hi", "glossary": {}})
+    assert "custom_terms" not in json.loads(route.calls.last.request.content)
+
+
+async def test_transcribe_passes_model_and_key_terms(server, respx_mock, tmp_path):
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(WAV_BYTES)
+    route = respx_mock.post(ASR_URL).mock(
+        return_value=httpx.Response(200, json={"text": "hi", "model": "birim-asr@2"})
+    )
+    result = await server.call_tool(
+        "transcribe",
+        {"audio_path": str(audio), "model": "birim-asr", "key_terms": ["Melcom", "Fan Milk"]},
+    )
+    assert route.calls.last.request.url.params.get_list("terms") == ["Melcom", "Fan Milk"]
+    assert result.structured_content["model"] == "birim-asr@2"
+
+
+async def test_synthesize_passes_the_new_options(server, respx_mock, tmp_path):
+    route = respx_mock.post(TTS_URL).mock(
+        return_value=httpx.Response(
+            200, content=b"ID3", headers={"content-type": "audio/mp3", "X-Model": "volta-tts@1"}
+        )
+    )
+    out = tmp_path / "out.mp3"
+    result = await server.call_tool(
+        "synthesize",
+        {
+            "text": "Pàpá",
+            "output_path": str(out),
+            "speaker": "female_high",
+            "model": "volta-tts",
+            "audio_format": "mp3",
+            "tone_marks": True,
+        },
+    )
+    body = json.loads(route.calls.last.request.content)
+    assert (body["format"], body["tone_marks"], body["speaker_id"]) == ("mp3", True, "female_high")
+    assert result.structured_content == {
+        "path": str(out),
+        "audio_format": "mp3",
+        "model": "volta-tts@1",
+    }
+
+
+async def test_list_languages_for_a_model_is_live(server, respx_mock):
+    route = respx_mock.get(f"{BASE_URL}/translate/v1/languages").mock(
+        return_value=httpx.Response(200, json={"languages": {"yor": "Yoruba", "hau": "Hausa"}})
+    )
+    result = await server.call_tool("list_languages", {"service": "translation", "model": "pra-mt"})
+    assert result.structured_content == {
+        "service": "translation",
+        "model": "pra-mt",
+        "codes": ["hau", "yor"],
+    }
+    assert route.calls.last.request.url.params["model"] == "pra-mt"
+
+
+async def test_translation_refresh_keeps_the_bundled_pairs(server):
+    from khaya.constants import SUPPORTED_LANGUAGE_PAIRS
+
+    result = await server.call_tool("list_languages", {"service": "translation", "refresh": True})
+    assert set(result.structured_content["codes"]) == set(SUPPORTED_LANGUAGE_PAIRS)
+
+
+async def test_list_models(server, respx_mock):
+    respx_mock.get(f"{BASE_URL}/tts/v1/models").mock(
+        return_value=httpx.Response(
+            200, json={"models": ["multi", "volta-tts"], "default": "multi"}
+        )
+    )
+    result = await server.call_tool("list_models", {"service": "tts"})
+    assert result.structured_content == {
+        "service": "tts",
+        "models": ["multi", "volta-tts"],
+        "default": "multi",
+    }
+
+
+async def test_list_speakers(server, respx_mock):
+    respx_mock.get(f"{BASE_URL}/tts/v1/speakers").mock(
+        return_value=httpx.Response(200, json={"speakers": ["female", "female_high"]})
+    )
+    result = await server.call_tool("list_speakers", {"language": "twi", "model": "volta-tts"})
+    assert result.structured_content["speakers"] == ["female", "female_high"]
+
+
+async def test_descriptions_set_expectations(server):
+    """The model must know what is best effort and what may be missing."""
+    tools = {t.name: " ".join((t.description or "").split()) for t in await server.list_tools()}
+    assert "best effort" in tools["translate"]
+    assert "Every pair goes through English" not in tools["translate"]
+    assert "hints, not guarantees" in tools["transcribe"]
+    assert "list_speakers" in tools["synthesize"]
+
+
+async def test_instructions_mention_availability(server):
+    assert "not on production yet" in (server.instructions or "")
 
 
 # ---------------------------------------------------------------------------
