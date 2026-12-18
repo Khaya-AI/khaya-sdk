@@ -8,6 +8,9 @@ from khaya.exceptions import TTSGenerationError
 # Audio formats the TTS API can return.
 AudioFormat = Literal["wav", "mp3", "ogg"]
 
+# The three Khaya services.
+Service = Literal["translation", "asr", "tts"]
+
 
 def _number(value: str | None) -> int | float | None:
     """Parse a numeric header, or None when it is absent or not a number."""
@@ -244,3 +247,31 @@ class SynthesisResult:
             parent = os.path.dirname(os.path.abspath(path))
             hint = "" if os.path.isdir(parent) else f" (no such directory: {parent})"
             raise TTSGenerationError(f"Could not write audio to {path!r}{hint}", 400) from e
+
+
+@dataclass(frozen=True)
+class ModelCatalogue:
+    """The models a service offers, from `KhayaClient.models()`.
+
+    Attributes:
+        models: Model names to pass as ``model``, e.g. ``["multi", "volta-tts"]``.
+        default: The model used when you pass no ``model``, or None when the
+            service does not name one (translation's older per-pair models).
+    """
+
+    models: list[str]
+    default: str | None
+
+
+@dataclass(frozen=True)
+class Language:
+    """A language a service accepts, from `KhayaClient.languages()`.
+
+    Attributes:
+        code: The code to pass as ``language`` (or in ``language_pair``),
+            e.g. ``"twi"``.
+        name: Its English name, e.g. ``"Twi"``.
+    """
+
+    code: str
+    name: str

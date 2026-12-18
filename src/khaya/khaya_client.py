@@ -5,12 +5,16 @@ from khaya.config import Settings
 from khaya.models import (
     AudioFormat,
     CustomTerms,
+    Language,
+    ModelCatalogue,
+    Service,
     SynthesisResult,
     TranscriptionResult,
     TranslationResult,
 )
 from khaya.services.asr import AsrService, AudioInput, Granularity
 from khaya.services.base_api import BaseApi
+from khaya.services.catalogue import CatalogueService
 from khaya.services.translation import TranslationService
 from khaya.services.tts import TtsService
 from khaya.streams import AsyncSynthesisStream, SynthesisStream
@@ -56,6 +60,7 @@ class KhayaClient:
         self.translation = TranslationService(self.http_client)
         self.asr = AsrService(self.http_client)
         self.tts = TtsService(self.http_client)
+        self.catalogue = CatalogueService(self.http_client)
 
     # --- Sync context manager ---
 
@@ -239,6 +244,47 @@ class KhayaClient:
             timeout=timeout,
         )
 
+    def models(self, service: Service) -> ModelCatalogue:
+        """List the models a service offers.
+
+        Args:
+            service: ``"translation"``, ``"asr"`` or ``"tts"``.
+
+        Returns:
+            ModelCatalogue with ``.models`` and ``.default``, the model used
+            when you pass none (None if the service does not name one).
+
+        Example::
+
+            khaya.models("tts")  # ModelCatalogue(models=['multi', 'volta-tts'], default='multi')
+        """
+        return self.catalogue.models(service)
+
+    def languages(self, service: Service, *, model: str | None = None) -> list[Language]:
+        """List the languages a service accepts, live from the API.
+
+        Args:
+            service: ``"translation"``, ``"asr"`` or ``"tts"``.
+            model: List the languages of this model instead of the default.
+
+        Returns:
+            Language entries with ``.code`` and ``.name``. The three services
+            report languages in different shapes; this is the same for all.
+        """
+        return self.catalogue.languages(service, model=model)
+
+    def speakers(self, language: str, *, model: str | None = None) -> list[str]:
+        """List the TTS voices for a language.
+
+        Voices depend on the model and the language, e.g. ``volta-tts`` adds
+        ``"female_high"`` for Twi.
+
+        Args:
+            language: TTS language code, e.g. ``"twi"``.
+            model: List the voices of this model instead of the default.
+        """
+        return self.catalogue.speakers(language, model=model)
+
     # --- Async API ---
 
     async def atranslate(
@@ -327,3 +373,15 @@ class KhayaClient:
             tone_marks=tone_marks,
             timeout=timeout,
         )
+
+    async def amodels(self, service: Service) -> ModelCatalogue:
+        """Async version of `models()`."""
+        return await self.catalogue.amodels(service)
+
+    async def alanguages(self, service: Service, *, model: str | None = None) -> list[Language]:
+        """Async version of `languages()`."""
+        return await self.catalogue.alanguages(service, model=model)
+
+    async def aspeakers(self, language: str, *, model: str | None = None) -> list[str]:
+        """Async version of `speakers()`."""
+        return await self.catalogue.aspeakers(language, model=model)
