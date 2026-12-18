@@ -1,8 +1,12 @@
 import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Literal
 
 from khaya.exceptions import TTSGenerationError
+
+# Audio formats the TTS API can return.
+AudioFormat = Literal["wav", "mp3", "ogg"]
 
 
 def _number(value: str | None) -> int | float | None:
@@ -211,12 +215,17 @@ class SynthesisResult:
             ``"volta-tts@1"``), from the ``X-Model`` header. None when the
             response does not say, which is the case unless you pass
             ``model``.
+        audio_format: The format of ``audio`` (``"wav"``, ``"mp3"`` or
+            ``"ogg"``), read from the response, or None if it does not say.
+            WAV from the API is 32-bit float, which Python's ``wave`` module
+            cannot read; use a library such as ``soundfile``.
     """
 
     audio: bytes
     language: str
     usage: Usage | None = field(default=None, compare=False)
     model: str | None = field(default=None, compare=False)
+    audio_format: str | None = None
 
     def save(self, path: str) -> None:
         """Write the audio bytes to a file.

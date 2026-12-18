@@ -2,6 +2,7 @@ from types import TracebackType
 
 from khaya.config import Settings
 from khaya.models import (
+    AudioFormat,
     CustomTerms,
     SynthesisResult,
     TranscriptionResult,
@@ -145,6 +146,9 @@ class KhayaClient:
         language: str,
         speaker: str | None = None,
         *,
+        model: str | None = None,
+        audio_format: AudioFormat | None = None,
+        tone_marks: bool = False,
         timeout: float | None = None,
     ) -> SynthesisResult:
         """Synthesize speech from text.
@@ -155,13 +159,28 @@ class KhayaClient:
             speaker: Voice, e.g. ``"female"``. Voices depend on the model
                 and language; ``speakers()`` lists them. The API rejects an
                 unknown voice with ``INVALID_SPEAKER``.
+            model: The model to use, e.g. ``"volta-tts"``. Omit it for the
+                API default.
+            audio_format: ``"wav"`` (the default), ``"mp3"`` or ``"ogg"``.
+            tone_marks: Read typed tone marks and treat words in ``{ }`` as
+                English. Needs a model that supports it, such as
+                ``"volta-tts"``.
             timeout: Seconds to wait for this call, overriding
                 ``Settings.timeout``.
 
         Returns:
-            SynthesisResult with ``.audio`` bytes and a ``.save(path)`` helper.
+            SynthesisResult with ``.audio`` bytes, ``.audio_format``,
+            ``.model`` and a ``.save(path)`` helper.
         """
-        return self.tts.synthesize(text, language, speaker, timeout=timeout)
+        return self.tts.synthesize(
+            text,
+            language,
+            speaker,
+            model=model,
+            audio_format=audio_format,
+            tone_marks=tone_marks,
+            timeout=timeout,
+        )
 
     # --- Async API ---
 
@@ -199,7 +218,18 @@ class KhayaClient:
         language: str,
         speaker: str | None = None,
         *,
+        model: str | None = None,
+        audio_format: AudioFormat | None = None,
+        tone_marks: bool = False,
         timeout: float | None = None,
     ) -> SynthesisResult:
         """Async version of `synthesize()`."""
-        return await self.tts.asynthesize(text, language, speaker, timeout=timeout)
+        return await self.tts.asynthesize(
+            text,
+            language,
+            speaker,
+            model=model,
+            audio_format=audio_format,
+            tone_marks=tone_marks,
+            timeout=timeout,
+        )
