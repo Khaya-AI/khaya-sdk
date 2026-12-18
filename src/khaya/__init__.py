@@ -35,6 +35,7 @@ from .models import (
     Usage,
     WordTiming,
 )
+from .streams import AsyncSynthesisStream, SynthesisStream
 
 __version__ = version("khaya")
 
@@ -52,6 +53,8 @@ __all__ = [
     "Timings",
     "WordTiming",
     "SegmentTiming",
+    "SynthesisStream",
+    "AsyncSynthesisStream",
     # Request options
     "CustomTerms",
     # Exceptions

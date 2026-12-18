@@ -12,6 +12,7 @@ from khaya.services.asr import AsrService, AudioInput, Granularity
 from khaya.services.base_api import BaseApi
 from khaya.services.translation import TranslationService
 from khaya.services.tts import TtsService
+from khaya.streams import AsyncSynthesisStream, SynthesisStream
 
 
 class KhayaClient:
@@ -182,6 +183,47 @@ class KhayaClient:
             timeout=timeout,
         )
 
+    def synthesize_stream(
+        self,
+        text: str,
+        language: str,
+        speaker: str | None = None,
+        *,
+        model: str | None = None,
+        audio_format: AudioFormat | None = None,
+        tone_marks: bool = False,
+        timeout: float | None = None,
+    ) -> SynthesisStream:
+        """Synthesize speech and receive the audio as it is generated.
+
+        Takes the same arguments as `synthesize()`. Playback can start before
+        the whole text is spoken, and the API accepts longer text when
+        streaming. Use ``"wav"`` or ``"mp3"``; streamed WAV is 16-bit PCM.
+
+        The request is sent when the ``with`` block opens, so API errors are
+        raised there. Nothing is retried once audio starts to arrive.
+        ``timeout`` bounds the wait for each chunk, not the whole stream.
+
+        Example::
+
+            with khaya.synthesize_stream(text, "twi", audio_format="mp3") as stream:
+                for chunk in stream:
+                    player.feed(chunk)
+
+        Returns:
+            SynthesisStream: iterate over it for ``bytes`` chunks, or call
+            ``.save(path)``.
+        """
+        return self.tts.synthesize_stream(
+            text,
+            language,
+            speaker,
+            model=model,
+            audio_format=audio_format,
+            tone_marks=tone_marks,
+            timeout=timeout,
+        )
+
     # --- Async API ---
 
     async def atranslate(
@@ -225,6 +267,35 @@ class KhayaClient:
     ) -> SynthesisResult:
         """Async version of `synthesize()`."""
         return await self.tts.asynthesize(
+            text,
+            language,
+            speaker,
+            model=model,
+            audio_format=audio_format,
+            tone_marks=tone_marks,
+            timeout=timeout,
+        )
+
+    def asynthesize_stream(
+        self,
+        text: str,
+        language: str,
+        speaker: str | None = None,
+        *,
+        model: str | None = None,
+        audio_format: AudioFormat | None = None,
+        tone_marks: bool = False,
+        timeout: float | None = None,
+    ) -> AsyncSynthesisStream:
+        """Async version of `synthesize_stream()`. Open it with ``async with``.
+
+        Example::
+
+            async with khaya.asynthesize_stream(text, "twi") as stream:
+                async for chunk in stream:
+                    player.feed(chunk)
+        """
+        return self.tts.asynthesize_stream(
             text,
             language,
             speaker,
