@@ -72,6 +72,7 @@ nav:
   - Getting Started: getting-started.md
   - Languages: languages.md
   - Guides:
+      - Choosing a Model: guides/models.md
       - Translation: guides/translation.md
       - Speech Recognition: guides/asr.md
       - Text-to-Speech: guides/tts.md

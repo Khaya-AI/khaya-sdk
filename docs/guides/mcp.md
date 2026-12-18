@@ -61,7 +61,7 @@ straight in:
 } | khaya-mcp
 ```
 
-You should see the four tool definitions in the response to id 2.
+You should see the six tool definitions in the response to id 2.
 
 **3. Interactively.** The official inspector gives a browser UI for calling
 tools by hand:
@@ -79,25 +79,48 @@ can Khaya transcribe?" — and confirm you see a tool call rather than a guess.
 
 | Tool | Purpose |
 |------|---------|
-| `translate` | Translate text between English and an African language |
-| `transcribe` | Transcribe a `.wav` file, optionally with word or segment timings |
-| `synthesize` | Generate speech and write it to a `.wav` file |
-| `list_languages` | Look up the codes a service accepts |
+| `translate` | Translate text; optionally choose a model and pass custom terms |
+| `transcribe` | Transcribe an audio file, optionally with word or segment timings and key terms |
+| `synthesize` | Generate speech and write it to a WAV, MP3 or OGG file |
+| `list_languages` | Look up the codes a service, or one of its models, accepts |
+| `list_models` | List a service's models and its default |
+| `list_speakers` | List the voices for a language and model |
 
 `list_languages` exists so the assistant looks a code up instead of guessing
 between `tw`, `twi` and `eng-twi`. It answers from the codes bundled with the
-release; pass `refresh` to query the API's live catalogue.
+release; pass `refresh` to query the API's live catalogue, or `model` to list a
+model's languages (always live).
 
-`synthesize` takes an output path and returns it — audio is written to disk
-rather than returned inline.
+`translate` returns the text, any API warnings and the model that answered.
+`transcribe` adds the model to its transcript, warnings and timings.
+`synthesize` takes an output path and returns it with the audio format and
+model — audio is written to disk rather than returned inline.
+
+### Newer models
+
+The tools take a `model`, and the options that need one: `phrases`,
+`glossary` and `keep` on `translate` (with `pra-mt`), `key_terms` on
+`transcribe`, and `tone_marks` and `audio_format` on `synthesize` (with
+`volta-tts`). The tool descriptions tell the assistant that custom terms and
+key terms are best effort.
+
+!!! warning "Needs the new Khaya services"
+    The newer models are not on production yet. Until they are, the API may
+    ignore `model` and its options; the tool result then shows `"model": null`.
 
 ## Example prompts
 
 > Translate "Good morning, how are you?" into Twi.
 
+> Translate "Ina kwana?" from Hausa to Yoruba with pra-mt.
+
+> Translate our welcome text into Twi, keeping "Khaya" and "MoMo" untranslated.
+
 > Transcribe `recording.wav` — it's in Ewe — and give me word-level timings.
 
-> Say "Akwaaba" in Twi with the female voice and save it to `welcome.wav`.
+> Transcribe `call.wav` in Twi; the caller mentions Kasapreko and Melcom.
+
+> Say "Akwaaba" in Twi with the female_high voice on volta-tts and save it to `welcome.mp3`.
 
 > Which languages can Khaya transcribe?
 
@@ -107,8 +130,8 @@ Tool failures come back as errors carrying the SDK's message, so the assistant
 can correct itself and retry:
 
 ```
-Error executing tool synthesize: Unknown speaker 'robot'.
-Supported speakers: female, male_high, male_low
+Error executing tool synthesize: The request payload contains invalid parameters.
+| code=VALIDATION_FAILED | speaker_id: ... (INVALID_SPEAKER)
 ```
 
 ## Running it directly
