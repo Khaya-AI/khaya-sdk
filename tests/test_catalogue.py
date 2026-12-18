@@ -19,7 +19,9 @@ class TestModels:
     )
     def test_each_service(self, respx_mock, service, root):
         respx_mock.get(url(root, "models")).mock(
-            return_value=httpx.Response(200, json={"models": ["multi", "volta-tts"], "default": "multi"})
+            return_value=httpx.Response(
+                200, json={"models": ["multi", "volta-tts"], "default": "multi"}
+            )
         )
         assert make_client().models(service) == ModelCatalogue(["multi", "volta-tts"], "multi")
 
@@ -30,7 +32,8 @@ class TestModels:
         assert make_client().models("translation") == ModelCatalogue([], None)
 
     @pytest.mark.parametrize(
-        "body", [{"default": "x"}, {"models": "multi", "default": None}, {"models": [], "default": 3}, []]
+        "body",
+        [{"default": "x"}, {"models": "multi", "default": None}, {"models": [], "default": 3}, []],
     )
     def test_malformed_body(self, respx_mock, body):
         respx_mock.get(url("tts", "models")).mock(return_value=httpx.Response(200, json=body))
@@ -118,11 +121,16 @@ class TestSpeakers:
         )
         voices = make_client().speakers("twi", model="volta-tts")
         assert "female_high" in voices
-        assert dict(route.calls.last.request.url.params) == {"language": "twi", "model": "volta-tts"}
+        assert dict(route.calls.last.request.url.params) == {
+            "language": "twi",
+            "model": "volta-tts",
+        }
 
     def test_grouped_voices_are_flattened(self, respx_mock):
         respx_mock.get(url("tts", "speakers")).mock(
-            return_value=httpx.Response(200, json={"speakers": {"Multilingual": ["female"], "x": 1}})
+            return_value=httpx.Response(
+                200, json={"speakers": {"Multilingual": ["female"], "x": 1}}
+            )
         )
         assert make_client().speakers("twi") == ["female"]
 
@@ -142,7 +150,10 @@ class TestSpeakers:
     def test_get_timeouts_are_retried(self, respx_mock, monkeypatch):
         monkeypatch.setattr("time.sleep", lambda _: None)
         route = respx_mock.get(url("tts", "speakers")).mock(
-            side_effect=[httpx.ReadTimeout("cold start"), httpx.Response(200, json={"speakers": []})]
+            side_effect=[
+                httpx.ReadTimeout("cold start"),
+                httpx.Response(200, json={"speakers": []}),
+            ]
         )
         assert make_client(retry_attempts=2).speakers("twi") == []
         assert route.call_count == 2
