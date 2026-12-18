@@ -5,6 +5,7 @@ import httpx
 from khaya.exceptions import TranslationError
 from khaya.models import TranslationResult, Usage
 from khaya.services.base_api import BaseApi, decode_json
+from khaya.services.metadata import answering_model
 from khaya.utils import check_authentication
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,7 @@ class TranslationService:
             source_language=source,
             target_language=target,
             usage=Usage.from_headers(response.headers),
+            model=answering_model(response.headers, None),
         )
 
     @check_authentication
@@ -90,4 +92,5 @@ class TranslationService:
             source_language=source,
             target_language=target,
             usage=Usage.from_headers(response.headers),
+            model=answering_model(response.headers, None),
         )

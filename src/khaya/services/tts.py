@@ -7,6 +7,7 @@ from khaya.constants import SUPPORTED_TTS_SPEAKERS
 from khaya.exceptions import TTSGenerationError
 from khaya.models import SynthesisResult, Usage
 from khaya.services.base_api import BaseApi
+from khaya.services.metadata import answering_model
 from khaya.utils import check_authentication
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ def _audio_from(response: httpx.Response, language: str) -> SynthesisResult:
         audio=response.content,
         language=language,
         usage=Usage.from_headers(response.headers),
+        model=answering_model(response.headers, None),
     )
 
 

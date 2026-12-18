@@ -9,6 +9,7 @@ import httpx
 from khaya.exceptions import ASRTranscriptionError
 from khaya.models import SegmentTiming, Timings, TranscriptionResult, Usage, WordTiming
 from khaya.services.base_api import BaseApi, decode_json
+from khaya.services.metadata import answering_model
 from khaya.utils import check_authentication
 
 logger = logging.getLogger(__name__)
@@ -109,7 +110,8 @@ def _to_result(response: httpx.Response, language: str) -> TranscriptionResult:
     body = decode_json(response)
     usage = Usage.from_headers(response.headers)
     if isinstance(body, str):
-        return TranscriptionResult(text=body, language=language, usage=usage)
+        model = answering_model(response.headers, None)
+        return TranscriptionResult(text=body, language=language, usage=usage, model=model)
 
     warnings = list(body.get("warnings", []))
     for warning in warnings:
@@ -120,6 +122,7 @@ def _to_result(response: httpx.Response, language: str) -> TranscriptionResult:
         warnings=warnings,
         timings=_timings(body.get("timings")),
         usage=usage,
+        model=answering_model(response.headers, None, body.get("model")),
     )
 
 
