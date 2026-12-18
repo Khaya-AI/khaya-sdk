@@ -71,12 +71,21 @@ class TranslationResult:
         target_language: Target language code (e.g. ``"tw"``).
         usage: Credit cost and rate limit headers from the response, or None
             if the gateway sent none.
+        warnings: Advisories from the API, such as a deprecated language code
+            or a custom term it could not read.
+        model: The model that answered, with its version (e.g.
+            ``"pra-mt@1"``), from the ``X-Model`` header. None when the
+            response does not say, which is the case unless you pass
+            ``model``. Treat it as a label: the version changes with each
+            release.
     """
 
     text: str
     source_language: str
     target_language: str
     usage: Usage | None = field(default=None, compare=False)
+    warnings: list[str] = field(default_factory=list)
+    model: str | None = field(default=None, compare=False)
 
 
 @dataclass
@@ -142,6 +151,10 @@ class TranscriptionResult:
         timings: Alignment data when ``timestamps`` was requested, else None.
         usage: Credit cost and rate limit headers from the response, or None
             if the gateway sent none.
+        model: The model that answered, with its version (e.g.
+            ``"birim-asr@2"``), from the ``X-Model`` header or the response
+            body. None when the response does not say. Treat it as a label:
+            the version changes with each release.
     """
 
     text: str
@@ -149,6 +162,7 @@ class TranscriptionResult:
     warnings: list[str] = field(default_factory=list)
     timings: Timings | None = None
     usage: Usage | None = field(default=None, compare=False)
+    model: str | None = field(default=None, compare=False)
 
 
 @dataclass
@@ -160,11 +174,16 @@ class SynthesisResult:
         language: Language code used for synthesis (e.g. ``"tw"``).
         usage: Credit cost and rate limit headers from the response, or None
             if the gateway sent none.
+        model: The model that answered, with its version (e.g.
+            ``"volta-tts@1"``), from the ``X-Model`` header. None when the
+            response does not say, which is the case unless you pass
+            ``model``.
     """
 
     audio: bytes
     language: str
     usage: Usage | None = field(default=None, compare=False)
+    model: str | None = field(default=None, compare=False)
 
     def save(self, path: str) -> None:
         """Write the audio bytes to a file.
