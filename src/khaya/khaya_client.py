@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from types import TracebackType
 
 from khaya.config import Settings
@@ -120,6 +121,8 @@ class KhayaClient:
         language: str = "twi",
         timestamps: Granularity | None = None,
         *,
+        model: str | None = None,
+        key_terms: Sequence[str] | None = None,
         timeout: float | None = None,
         audio_file_path: str | None = None,
     ) -> TranscriptionResult:
@@ -130,15 +133,27 @@ class KhayaClient:
                 object opened in binary mode.
             language: Language spoken in the audio (e.g. ``"twi"`` for Twi).
             timestamps: Request alignment data — ``"word"`` or ``"segment"``.
+                Word timestamps can change the transcript slightly.
+            model: The model to use, e.g. ``"birim-asr"``. Omit it for the
+                API default.
+            key_terms: Words likely to be spoken (brand, place or customer
+                names) so they are spelled correctly. Hints, not guarantees;
+                put the most important first.
             timeout: Seconds to wait for this call, overriding
                 ``Settings.timeout``.
 
         Returns:
             TranscriptionResult with ``.text``, ``.language``, ``.warnings``,
-            and ``.timings`` when requested.
+            ``.model``, and ``.timings`` when requested.
         """
         return self.asr.transcribe(
-            audio, language, timestamps, timeout=timeout, audio_file_path=audio_file_path
+            audio,
+            language,
+            timestamps,
+            model=model,
+            key_terms=key_terms,
+            timeout=timeout,
+            audio_file_path=audio_file_path,
         )
 
     def synthesize(
@@ -246,12 +261,20 @@ class KhayaClient:
         language: str = "twi",
         timestamps: Granularity | None = None,
         *,
+        model: str | None = None,
+        key_terms: Sequence[str] | None = None,
         timeout: float | None = None,
         audio_file_path: str | None = None,
     ) -> TranscriptionResult:
         """Async version of `transcribe()`."""
         return await self.asr.atranscribe(
-            audio, language, timestamps, timeout=timeout, audio_file_path=audio_file_path
+            audio,
+            language,
+            timestamps,
+            model=model,
+            key_terms=key_terms,
+            timeout=timeout,
+            audio_file_path=audio_file_path,
         )
 
     async def asynthesize(

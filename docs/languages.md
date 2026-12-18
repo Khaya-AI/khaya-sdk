@@ -95,6 +95,12 @@ pivot.
 | `wlx` | Wali |
 | `wol` | Wolof |
 | `yor` | Yoruba |
+| `lin` | Lingala † |
+| `lug` | Luganda † |
+| `ful` | Fula † |
+| `kpo` | Kposo † |
+
+† Added by `birim-asr`; needs the new ASR service, which is not on production yet.
 
 ## TTS languages
 
