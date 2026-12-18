@@ -1,5 +1,5 @@
 import os
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from khaya.exceptions import TTSGenerationError
@@ -59,6 +59,39 @@ class Usage:
             correlation_id=headers.get("X-Correlation-ID"),
         )
         return usage if usage != cls() else None
+
+
+@dataclass(frozen=True)
+class CustomTerms:
+    """Wording rules for one translation. Needs a model that supports them.
+
+    The terms apply to this request only; nothing is stored. They are best
+    effort: ``phrases`` are applied reliably, but the model often ignores
+    ``glossary`` and ``keep`` entries and returns a normal translation with no
+    warning. If a term must appear, check for it in ``result.text``.
+
+    Attributes:
+        phrases: Whole texts with a fixed translation. When the input matches
+            one exactly, its translation is returned. Use for greetings,
+            button labels and approved legal or medical wording.
+        glossary: Terms to translate a fixed way inside a sentence, e.g.
+            ``{"pineapple": "aborɔbɛ"}``. Use for product or domain vocabulary.
+        keep: Terms to leave untranslated, such as names of people, brands
+            and products.
+
+    Example::
+
+        terms = CustomTerms(
+            phrases={"Good morning.": "Maakye!"},
+            glossary={"pineapple": "aborɔbɛ"},
+            keep=["Kofi Annan"],
+        )
+        khaya.translate(text, "eng-twi", model="pra-mt", custom_terms=terms)
+    """
+
+    phrases: Mapping[str, str] = field(default_factory=dict)
+    glossary: Mapping[str, str] = field(default_factory=dict)
+    keep: Sequence[str] = ()
 
 
 @dataclass

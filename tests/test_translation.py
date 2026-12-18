@@ -6,6 +6,7 @@ import logging
 import httpx
 import pytest
 
+from khaya import CustomTerms
 from khaya.exceptions import TranslationError
 from tests._support import TRANSLATE_URL, make_client
 
@@ -80,3 +81,91 @@ class TestWarnings:
     def test_bare_string_body_has_no_warnings(self, respx_mock):
         respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
         assert make_client().translate("Hi", "eng-twi").warnings == []
+
+
+class TestModel:
+    def test_model_is_sent_only_when_set(self, respx_mock):
+        route = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
+        make_client().translate("Hello", "eng-twi")
+        assert "model" not in sent(route)
+        make_client().translate("Hello", "eng-twi", model="pra-mt")
+        assert sent(route)["model"] == "pra-mt"
+
+    @pytest.mark.parametrize("model", ["", "  ", 3])
+    def test_blank_or_non_string_model_is_rejected(self, respx_mock, model):
+        route = respx_mock.post(TRANSLATE_URL)
+        with pytest.raises(TranslationError, match="model must be"):
+            make_client().translate("Hello", "eng-twi", model=model)
+        assert not route.called
+
+    def test_confirmed_model_is_reported(self, respx_mock, caplog):
+        respx_mock.post(TRANSLATE_URL).mock(
+            return_value=httpx.Response(200, json={"text": "x"}, headers={"X-Model": "pra-mt@1"})
+        )
+        with caplog.at_level(logging.WARNING, logger="khaya"):
+            result = make_client().translate("Hello", "eng-twi", model="pra-mt")
+        assert result.model == "pra-mt@1"
+        assert caplog.records == []
+
+    def test_dropped_model_is_logged(self, respx_mock, caplog):
+        # An environment without model selection answers 200 with its default.
+        respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json={"text": "x"}))
+        with caplog.at_level(logging.WARNING, logger="khaya"):
+            result = make_client().translate("Hello", "eng-twi", model="pra-mt")
+        assert result.model is None
+        assert "Could not confirm model 'pra-mt'" in caplog.text
+
+    async def test_async_sends_model_and_terms(self, respx_mock):
+        route = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
+        terms = CustomTerms(keep=["Kofi Annan"])
+        await make_client().atranslate("Hello", "eng-twi", model="pra-mt", custom_terms=terms)
+        assert sent(route)["model"] == "pra-mt"
+        assert sent(route)["custom_terms"] == {"keep": ["Kofi Annan"]}
+
+
+class TestCustomTerms:
+    def test_all_lists_are_sent(self, respx_mock):
+        route = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
+        terms = CustomTerms(
+            phrases={"Good morning.": "Maakye!"},
+            glossary={"pineapple": "aborɔbɛ"},
+            keep=("Kofi Annan",),
+        )
+        make_client().translate("Hi", "eng-twi", model="pra-mt", custom_terms=terms)
+        assert sent(route)["custom_terms"] == {
+            "phrases": {"Good morning.": "Maakye!"},
+            "glossary": {"pineapple": "aborɔbɛ"},
+            "keep": ["Kofi Annan"],
+        }
+
+    def test_empty_lists_are_left_out(self, respx_mock):
+        route = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
+        make_client().translate(
+            "Hi", "eng-twi", model="pra-mt", custom_terms=CustomTerms(glossary={"a": "b"})
+        )
+        assert sent(route)["custom_terms"] == {"glossary": {"a": "b"}}
+
+    def test_empty_terms_send_nothing(self, respx_mock):
+        route = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
+        make_client().translate("Hi", "eng-twi", model="pra-mt", custom_terms=CustomTerms())
+        assert "custom_terms" not in sent(route)
+
+    @pytest.mark.parametrize(
+        ("terms", "message"),
+        [
+            (CustomTerms(keep="Kofi Annan"), "keep must be a list of strings"),
+            (CustomTerms(keep=["ok", 3]), "keep must be a list of strings"),  # type: ignore[list-item]
+            (CustomTerms(glossary={"a": 1}), "glossary must map strings"),  # type: ignore[dict-item]
+            (CustomTerms(phrases=["a"]), "phrases must map strings"),  # type: ignore[arg-type]
+            ({"keep": ["x"]}, "must be a CustomTerms"),
+        ],
+    )
+    def test_malformed_terms_are_rejected_before_sending(self, respx_mock, terms, message):
+        route = respx_mock.post(TRANSLATE_URL)
+        with pytest.raises(TranslationError, match=message):
+            make_client().translate("Hi", "eng-twi", model="pra-mt", custom_terms=terms)
+        assert not route.called
+
+    def test_terms_are_immutable(self):
+        with pytest.raises(AttributeError):
+            CustomTerms().keep = ["x"]  # type: ignore[misc]
