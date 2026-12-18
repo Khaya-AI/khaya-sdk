@@ -5,10 +5,11 @@ from typing import Any
 
 import httpx
 
-from khaya.exceptions import TTSGenerationError
+from khaya.exceptions import AuthenticationError, TTSGenerationError
 from khaya.models import AudioFormat, SynthesisResult, Usage
-from khaya.services.base_api import BaseApi
+from khaya.services.base_api import AsyncByteStream, BaseApi, ByteStream
 from khaya.services.metadata import answering_model
+from khaya.streams import AsyncSynthesisStream, StreamHeaders, SynthesisStream
 from khaya.utils import check_authentication
 
 logger = logging.getLogger(__name__)
@@ -128,6 +129,28 @@ def _audio_from(response: httpx.Response, request: _Request) -> SynthesisResult:
     )
 
 
+def _stream_headers(source: ByteStream | AsyncByteStream, request: _Request) -> StreamHeaders:
+    audio_format = audio_format_of(source.headers)
+    check_audio_format(request.audio_format, audio_format)
+    return StreamHeaders(
+        model=answering_model(source.headers, request.model),
+        audio_format=audio_format,
+        usage=Usage.from_headers(source.headers),
+    )
+
+
+def _not_audio(source: ByteStream | AsyncByteStream, body: bytes) -> TTSGenerationError:
+    content_type = source.headers.get("content-type") or "an unknown content type"
+    snippet = " ".join(body.decode("utf-8", "replace").split())[:200]
+    return TTSGenerationError(
+        f"Expected audio but received {content_type!r}: {snippet}", source.status_code
+    )
+
+
+def _stream_payload(request: _Request) -> dict[str, Any]:
+    return {**request.payload, "stream": True}
+
+
 class TtsService:
     def __init__(self, http_client: BaseApi) -> None:
         self.http_client = http_client
@@ -206,3 +229,87 @@ class TtsService:
         result = _audio_from(response, request)
         logger.debug("Synthesis complete: %d audio bytes", len(result.audio))
         return result
+
+    def synthesize_stream(
+        self,
+        text: str,
+        language: str,
+        speaker: str | None = None,
+        *,
+        model: str | None = None,
+        audio_format: AudioFormat | None = None,
+        tone_marks: bool = False,
+        timeout: float | None = None,
+    ) -> SynthesisStream:
+        """Synthesize speech and receive the audio as it is generated.
+
+        Takes the same arguments as `synthesize`. The request is sent when
+        the returned stream is opened. ``timeout`` bounds the wait for the
+        first chunk and between chunks, not the whole stream.
+
+        Raises:
+            TTSGenerationError: If text or language are empty or an option
+                has the wrong type (at the call), or the response is not
+                audio (when the stream opens).
+            AuthenticationError: If no API key is configured.
+            APIError: On HTTP errors, when the stream opens.
+        """
+        request = self._stream_request(text, language, speaker, model, audio_format, tone_marks)
+
+        def opener() -> tuple[ByteStream, StreamHeaders]:
+            logger.debug("Streaming synthesis: %s", request.describe())
+            source = self.http_client.open_stream(
+                "POST", self.endpoint, json=_stream_payload(request), timeout=timeout
+            )
+            try:
+                if not is_audio(source.headers, b""):
+                    raise _not_audio(source, source.read())
+                return source, _stream_headers(source, request)
+            except TTSGenerationError:
+                source.close()
+                raise
+
+        return SynthesisStream(language, opener)
+
+    def asynthesize_stream(
+        self,
+        text: str,
+        language: str,
+        speaker: str | None = None,
+        *,
+        model: str | None = None,
+        audio_format: AudioFormat | None = None,
+        tone_marks: bool = False,
+        timeout: float | None = None,
+    ) -> AsyncSynthesisStream:
+        """Async version of synthesize_stream. Open it with ``async with``."""
+        request = self._stream_request(text, language, speaker, model, audio_format, tone_marks)
+
+        async def opener() -> tuple[AsyncByteStream, StreamHeaders]:
+            logger.debug("Streaming synthesis: %s", request.describe())
+            source = await self.http_client.aopen_stream(
+                "POST", self.endpoint, json=_stream_payload(request), timeout=timeout
+            )
+            try:
+                if not is_audio(source.headers, b""):
+                    raise _not_audio(source, await source.read())
+                return source, _stream_headers(source, request)
+            except TTSGenerationError:
+                await source.aclose()
+                raise
+
+        return AsyncSynthesisStream(language, opener)
+
+    def _stream_request(
+        self,
+        text: str,
+        language: str,
+        speaker: str | None,
+        model: str | None,
+        audio_format: AudioFormat | None,
+        tone_marks: bool,
+    ) -> _Request:
+        # Checked at the call, like synthesize(), rather than when the stream opens.
+        if not self.http_client.config.api_key:
+            raise AuthenticationError("API key is required", 401)
+        return _build_request(text, language, speaker, model, audio_format, tone_marks)
