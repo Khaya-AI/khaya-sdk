@@ -1,6 +1,7 @@
 # Text-to-Speech (TTS)
 
-Convert text to spoken audio using `synthesize()` or `asynthesize()`.
+Convert text to spoken audio using `synthesize()` or `asynthesize()`, or
+receive it as it is generated with `synthesize_stream()`.
 
 ## Basic usage
 
@@ -12,21 +13,14 @@ with KhayaClient(api_key) as khaya:
     result.save("output.wav")
 ```
 
-Or access the raw bytes directly via `result.audio`:
-
-```python
-with KhayaClient(api_key) as khaya:
-    result = khaya.synthesize("Maakye", "twi")
-    with open("output.wav", "wb") as f:
-        f.write(result.audio)
-```
-
 `synthesize()` returns a `SynthesisResult` with:
 
 | Attribute | Type | Description |
 |-----------|------|-------------|
 | `audio` | `bytes` | Raw audio bytes |
-| `save(path)` | method | Write audio to a file |
+| `audio_format` | `str \| None` | `"wav"`, `"mp3"` or `"ogg"`, read from the response |
+| `model` | `str \| None` | The model that answered, or `None` if the response does not say |
+| `save(path)` | method | Write the audio to a file |
 
 !!! note
     Most codes are shared with ASR, but not all: Konkomba (Likpakpaanl) is
@@ -34,38 +28,142 @@ with KhayaClient(api_key) as khaya:
 
 ## Supported languages
 
-32 languages — see the [language reference](../languages.md#tts-languages).
-TTS codes differ from ASR codes for some languages.
+32 languages on the default model — see the
+[language reference](../languages.md#tts-languages). `volta-tts` adds Buli,
+Kinyarwanda and Lingala. Ask the API with `khaya.languages("tts", model=...)`.
 
-## Speaker voices
+## Choosing a model
 
-Pass `speaker` to choose a voice. All languages share the same multilingual
-speaker pool:
-
-| Speaker | Voice |
-|---------|-------|
-| `"male_low"` | Male, lower pitch |
-| `"male_high"` | Male, higher pitch |
-| `"female"` | Female |
-| omitted | The API default, close to `male_low` |
+`volta-tts` is the newer voice model: 24 kHz audio (the default `multi` is
+16 kHz), a fourth Twi voice and tone marks. It also reads numbers and some
+abbreviations aloud and restores missing Yoruba tone marks on its own.
 
 ```python
-with KhayaClient(api_key) as khaya:
-    result = khaya.synthesize("Maakye", "twi", speaker="female")
-    result.save("output.wav")
+result = khaya.synthesize("Akwaaba. Wo ho te sɛn?", "twi", model="volta-tts")
+print(result.model)  # "volta-tts@1"
 ```
 
-An unrecognised speaker is rejected before the request is sent:
+!!! warning "Needs the new Khaya services"
+    `volta-tts`, `female_high`, tone marks, MP3, OGG and streaming are not on
+    production yet. Until they are, the API may ignore these options without an
+    error and return WAV from the default model. The SDK logs a warning when it
+    cannot confirm the model or format; see
+    [Choosing a Model](models.md#checking-an-environment).
+
+## Voices
+
+Pass `speaker` to choose a voice. Voices depend on the model and the language:
+
+| Model | Language | Voices |
+|-------|----------|--------|
+| `multi` | all | `male_low`, `male_high`, `female` |
+| `volta-tts` | Twi | `female`, `female_high`, `male_low`, `male_high` |
+| `volta-tts` | Meru | `female`, `male_low`, `male_high` |
 
 ```python
-khaya.synthesize("Maakye", "twi", speaker="robot")
-# TTSGenerationError: Unknown speaker 'robot'. Supported speakers: female, male_high, male_low
+result = khaya.synthesize("Maakye", "twi", speaker="female_high", model="volta-tts")
 ```
 
-The API validates the speaker too: an unknown value comes back as
-`VALIDATION_FAILED` with an `INVALID_SPEAKER` detail on `speaker_id`. The
-client-side check just saves the round trip.
-`khaya.constants.SUPPORTED_TTS_SPEAKERS` holds the accepted values.
+List them for any language with `khaya.speakers("twi", model="volta-tts")`.
+The SDK does not check the voice; the API rejects an unknown one with
+`INVALID_SPEAKER` and names the valid ones:
+
+```python
+from khaya import BadRequestError
+
+try:
+    khaya.synthesize("Maakye", "twi", speaker="robot")
+except BadRequestError as e:
+    print(e.detail_codes)  # ['INVALID_SPEAKER']
+    print(e)               # ... speaker_id: ... valid voices ...
+```
+
+## Tone marks
+
+With `tone_marks=True`, `volta-tts` reads typed tone marks (á high, à low) in
+Twi, Ewe, Ga and Yoruba, and reads words inside `{ }` as English. Use it to fix
+a mispronounced name or word, for language teaching, or for scripts that mix in
+English words.
+
+```python
+result = khaya.synthesize(
+    "Pàpá nó rèkɔ́ { office } no", "twi", model="volta-tts", tone_marks=True
+)
+```
+
+Other models reject it with `TONE_MARKS_UNSUPPORTED`. Off by default.
+
+## Audio formats
+
+Pass `audio_format="mp3"` or `"ogg"` for smaller files on mobile and the web.
+The default is WAV.
+
+```python
+result = khaya.synthesize("Maakye", "twi", audio_format="mp3")
+result.save("maakye.mp3")
+```
+
+| Format | What you get |
+|--------|--------------|
+| WAV | **32-bit float.** Python's built-in `wave` module cannot read it; use `soundfile` |
+| MP3 | Sent as `audio/mp3`; `result.audio_format` is `"mp3"` |
+| OGG | Sent as `audio/ogg` |
+
+If the API returns a different format from the one you asked for (an
+environment without format support returns WAV), `result.audio_format` says so
+and the SDK logs a warning.
+
+## Streaming
+
+`synthesize_stream()` takes the same arguments and gives you the audio while it
+is generated, so playback can start sooner: in one test the first audio arrived
+after 0.5 s instead of 1.5 s. It also accepts longer text (on `volta-tts`, up to
+50,000 characters as WAV or MP3, against 3,000 otherwise). Use it for voice
+assistants and long narration.
+
+```python
+with khaya.synthesize_stream(text, "twi", model="volta-tts", audio_format="mp3") as stream:
+    print(stream.model, stream.audio_format)  # known before the first chunk
+    for chunk in stream:
+        player.feed(chunk)
+```
+
+Or write it to a file:
+
+```python
+with khaya.synthesize_stream(text, "twi", model="volta-tts") as stream:
+    stream.save("narration.wav")
+```
+
+How it behaves:
+
+- The request is sent when the `with` block opens (or at the first iteration),
+  so API errors such as `TEXT_TOO_LONG` are raised there, before any audio.
+- Failures before the audio starts are retried like any request. **Nothing is
+  retried once audio arrives**: a dropped connection mid-stream raises
+  `APIConnectionError` (or `APITimeoutError`) saying how many bytes arrived.
+- `timeout` bounds the wait for the first chunk and between chunks, not the
+  whole stream, so long text is not cut off.
+- Leaving the `with` block, breaking out of the loop inside it, or cancelling
+  an async task closes the connection.
+- A stream can be read once.
+
+Use WAV or MP3 for streaming. OGG is accepted but arrives in one piece.
+
+!!! note "Streamed WAV headers"
+    Streamed WAV is 16-bit PCM, and its header is sent before the length is
+    known, so both size fields hold the placeholder `0xFFFFFFFF`. `save()`
+    writes the real sizes once the audio is in, so the file plays everywhere.
+    If you collect the chunks yourself, some players will reject the file
+    until the sizes are fixed; prefer `save()`.
+
+The async version is the same with `async with` and `async for`:
+
+```python
+async with khaya.asynthesize_stream(text, "twi", model="volta-tts") as stream:
+    async for chunk in stream:
+        player.feed(chunk)
+```
 
 ## Playing audio directly
 
@@ -86,7 +184,9 @@ with KhayaClient(api_key) as khaya:
 
 ## Synthesizing longer text
 
-The API has a per-request character limit. For longer content, split into sentences:
+Without streaming, the API has a per-request character limit (3,000 on
+`volta-tts`; over it, `TEXT_TOO_LONG`). Stream instead, or split into
+sentences.
 
 Each call returns a complete WAV file. Concatenating the bytes does **not**
 work — the first header declares only the first chunk's length. Decode the
@@ -119,17 +219,19 @@ sf.write("output.wav", np.concatenate(frames), samplerate)
 ## Error handling
 
 ```python
-from khaya.exceptions import TTSGenerationError, AuthenticationError, APIError
+from khaya.exceptions import APIError, AuthenticationError, BadRequestError, TTSGenerationError
 
 try:
-    result = khaya.synthesize("Maakye", "twi")
+    result = khaya.synthesize("Maakye", "twi", model="volta-tts", tone_marks=True)
 except TTSGenerationError as e:
-    # Raised when text or language is empty
+    # Empty text or language, an option of the wrong type, or a non-audio response
     print(f"TTS error: {e.message}")
+except BadRequestError as e:
+    print(e.detail_codes)  # e.g. ['TONE_MARKS_UNSUPPORTED']
 except AuthenticationError:
     print("Check your API key.")
 except APIError as e:
     print(f"API error {e.status_code}: {e.message}")
 ```
 
-See [Error Handling](error-handling.md) for the full exception reference.
+See [Error Handling](error-handling.md#validation-codes) for every code.

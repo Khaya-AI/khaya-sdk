@@ -65,7 +65,8 @@ with KhayaClient(os.environ["KHAYA_API_KEY"]) as khaya:
 
 Each method returns a typed result object rather than a raw HTTP response:
 `TranslationResult` and `TranscriptionResult` expose `.text`, and
-`SynthesisResult` exposes `.audio` bytes plus a `.save(path)` helper. Each also
+`SynthesisResult` exposes `.audio` bytes plus a `.save(path)` helper. Each
+also has `.model`, the model that answered. Each also
 has a `.usage` with the request's credit cost, rate limit headroom and request
 ID, or `None` if the gateway sent none:
 
@@ -74,6 +75,41 @@ result = khaya.translate("Hello", "en-tw")
 if result.usage:
     print(result.usage.estimated_credit_cost, result.usage.request_id)
 ```
+
+## Newer models
+
+Each service has a newer model you can opt into with `model`. They are opt-in
+today and expected to become the API's defaults later. The SDK sends no
+`model` unless you pass one, so it follows the API's default when that changes.
+
+```python
+from khaya import CustomTerms
+
+with KhayaClient(os.environ["KHAYA_API_KEY"]) as khaya:
+    # pra-mt: 42 languages, any two paired directly, custom wording
+    khaya.translate("Ina kwana?", "hau-yor", model="pra-mt")
+    khaya.translate(
+        "Good morning.", "eng-twi", model="pra-mt",
+        custom_terms=CustomTerms(phrases={"Good morning.": "Maakye!"}, keep=["Khaya"]),
+    )
+
+    # birim-asr: key terms help it spell names right
+    khaya.transcribe("call.wav", "twi", model="birim-asr", key_terms=["Kasapreko", "Melcom"])
+
+    # volta-tts: a fourth Twi voice, tone marks, MP3/OGG and streaming
+    khaya.synthesize("Akwaaba", "twi", "female_high", model="volta-tts", audio_format="mp3")
+    with khaya.synthesize_stream(long_text, "twi", model="volta-tts") as stream:
+        stream.save("narration.wav")
+
+    khaya.models("tts")              # what the API offers
+    khaya.speakers("twi", model="volta-tts")
+```
+
+> **Not on production yet.** The newer models and their options need new Khaya
+> services that are not on production yet. Until then the API may ignore them
+> without an error; `result.model` is `None` when the model was not confirmed.
+> Custom terms and key terms are best effort. See
+> [Choosing a Model](https://khaya-sdk.readthedocs.io/en/latest/guides/models/).
 
 ## Async Usage
 
@@ -160,16 +196,16 @@ directly. See the [MCP guide](https://khaya-sdk.readthedocs.io/en/latest/guides/
 
 | Service | Languages |
 |---------|-----------|
-| Translation | 12, paired with English (22 pairs) |
-| Speech recognition | 34 |
-| Text-to-speech | 32, with 3 speaker voices |
+| Translation | 12, paired with English (22 pairs); 42 with `pra-mt`, any two paired |
+| Speech recognition | 34; 38 with the new ASR service |
+| Text-to-speech | 32 with 3 voices; 35 with `volta-tts`, which adds a fourth Twi voice |
 
 Full tables, and the difference between legacy and ISO 639-3 codes, are in the
 **[language reference](https://khaya-sdk.readthedocs.io/en/latest/languages/)**.
 
-The SDK does not validate language codes — it sends what you pass and lets the
-API decide, so you can use any code the API supports without waiting for an SDK
-release.
+The SDK does not validate language codes, models or voices — it sends what you
+pass and lets the API decide, so you can use anything the API supports without
+waiting for an SDK release. `khaya.languages(service, model=...)` lists them live.
 
 ## Configuration
 

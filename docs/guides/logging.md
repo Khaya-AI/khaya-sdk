@@ -28,9 +28,10 @@ The SDK uses a separate logger per module, all under the `khaya` namespace:
 | Logger | Emits |
 |--------|-------|
 | `khaya.services.base_api` | HTTP attempts, retries, backoff delays, final responses |
-| `khaya.services.translation` | Character count and language pair before each request |
-| `khaya.services.asr` | Language, audio file size before each request |
-| `khaya.services.tts` | Character count, language, and output audio size |
+| `khaya.services.translation` | Character count, language pair, model and number of custom terms; a count of API warnings |
+| `khaya.services.asr` | Language, model, number of key terms, audio size; API advisories |
+| `khaya.services.tts` | Character count, language, voice, model, format and output audio size; a format the API ignored |
+| `khaya.services.metadata` | A requested model the response did not confirm |
 
 Setting a handler on `khaya` covers all child loggers automatically. You can also target a specific logger for more granular control:
 
@@ -45,7 +46,7 @@ logging.getLogger("khaya.services.base_api").addHandler(logging.StreamHandler())
 | Level | What the SDK logs |
 |-------|------------------|
 | `DEBUG` | Every HTTP attempt (attempt N/M), backoff duration, successful response status, file sizes, char counts |
-| `WARNING` | Retryable status codes received, transport errors caught, final transport failure before raising |
+| `WARNING` | Retryable status codes received, transport errors caught, final transport failure before raising; a requested model or audio format the API did not confirm; API advisories |
 
 The SDK never logs at `INFO`, `ERROR`, or `CRITICAL` — errors are communicated via exceptions.
 
@@ -53,7 +54,16 @@ The SDK never logs at `INFO`, `ERROR`, or `CRITICAL` — errors are communicated
 
 - API keys or authentication headers
 - Request bodies or response bodies
-- User text content
+- User text content, custom terms or key terms (only their number)
+- The text of translation warnings, which can quote a custom term
+
+httpx, which the SDK uses, logs each request URL at `INFO` on the `httpx`
+logger. For ASR the URL carries the language, model and key terms as query
+parameters. If key terms are sensitive, keep the `httpx` logger at `WARNING`:
+
+```python
+logging.getLogger("httpx").setLevel(logging.WARNING)
+```
 
 ## Example output
 
