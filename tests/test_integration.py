@@ -159,10 +159,11 @@ def test_iso_language_code_produces_no_warning(integration_client):
         "word",
         pytest.param(
             "segment",
-            # strict: an XPASS fails the run, so the marker gets removed once fixed.
+            # Fixed in the new ASR service (birim-asr@2), not yet on production.
+            # Remove the marker once production has it.
             marks=pytest.mark.xfail(
                 reason="API bug since 2026-10-28: segment timings come back with start == end == 0.0",
-                strict=True,
+                strict=False,
             ),
         ),
     ],
@@ -305,7 +306,8 @@ async def test_async_translate(integration_client):
 # New services: pra-mt, birim-asr and volta-tts (handoff section 11)
 # ---------------------------------------------------------------------------
 
-PHRASE = CustomTerms(phrases={"Good morning.": "Maakye!"})
+# A wording the model would not produce itself, so a match proves the phrase applied.
+PHRASE = CustomTerms(phrases={"Good morning.": "Mema wo akye, nua."})
 
 
 def _codes(exc: pytest.ExceptionInfo[BadRequestError]) -> list[str]:
@@ -319,7 +321,7 @@ class TestNewTranslation:
         result = new_services.translate(
             "Good morning.", "eng-twi", model="pra-mt", custom_terms=PHRASE
         )
-        assert result.text == "Maakye!"
+        assert result.text == "Mema wo akye, nua."
         assert result.model is not None and result.model.startswith("pra-mt")
         assert result.warnings == []
 
@@ -327,7 +329,14 @@ class TestNewTranslation:
         result = await new_services.atranslate(
             "Good morning.", "eng-twi", model="pra-mt", custom_terms=PHRASE
         )
-        assert result.text == "Maakye!"
+        assert result.text == "Mema wo akye, nua."
+
+    def test_phrase_keeps_the_source_punctuation(self, new_services):
+        terms = CustomTerms(phrases={"Good morning.": "Mema wo akye, nua!"})
+        result = new_services.translate(
+            "Good morning.", "eng-twi", model="pra-mt", custom_terms=terms
+        )
+        assert result.text == "Mema wo akye, nua."
 
     def test_glossary_and_keep_are_accepted(self, new_services):
         # Best effort: the model may ignore them, so only acceptance is checked.
