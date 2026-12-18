@@ -1,7 +1,12 @@
 from types import TracebackType
 
 from khaya.config import Settings
-from khaya.models import SynthesisResult, TranscriptionResult, TranslationResult
+from khaya.models import (
+    CustomTerms,
+    SynthesisResult,
+    TranscriptionResult,
+    TranslationResult,
+)
 from khaya.services.asr import AsrService, AudioInput, Granularity
 from khaya.services.base_api import BaseApi
 from khaya.services.translation import TranslationService
@@ -78,20 +83,34 @@ class KhayaClient:
     # --- Sync API ---
 
     def translate(
-        self, text: str, language_pair: str = "en-tw", *, timeout: float | None = None
+        self,
+        text: str,
+        language_pair: str = "en-tw",
+        *,
+        model: str | None = None,
+        custom_terms: CustomTerms | None = None,
+        timeout: float | None = None,
     ) -> TranslationResult:
         """Translate text from one language to another.
 
         Args:
             text: The text to translate.
-            language_pair: Source-target language pair (e.g. ``"en-tw"``).
+            language_pair: Source-target language pair (e.g. ``"eng-twi"``).
+                With ``model="pra-mt"`` neither side needs to be English.
+            model: The model to use, e.g. ``"pra-mt"``. Omit it for the API
+                default.
+            custom_terms: Wording rules for this request. Best effort, and
+                needs a model that supports them; see `CustomTerms`.
             timeout: Seconds to wait for this call, overriding
                 ``Settings.timeout``.
 
         Returns:
-            TranslationResult with ``.text``, ``.source_language``, and ``.target_language``.
+            TranslationResult with ``.text``, ``.source_language``,
+            ``.target_language``, ``.warnings`` and ``.model``.
         """
-        return self.translation.translate(text, language_pair, timeout=timeout)
+        return self.translation.translate(
+            text, language_pair, model=model, custom_terms=custom_terms, timeout=timeout
+        )
 
     def transcribe(
         self,
@@ -146,10 +165,18 @@ class KhayaClient:
     # --- Async API ---
 
     async def atranslate(
-        self, text: str, language_pair: str = "en-tw", *, timeout: float | None = None
+        self,
+        text: str,
+        language_pair: str = "en-tw",
+        *,
+        model: str | None = None,
+        custom_terms: CustomTerms | None = None,
+        timeout: float | None = None,
     ) -> TranslationResult:
         """Async version of `translate()`."""
-        return await self.translation.atranslate(text, language_pair, timeout=timeout)
+        return await self.translation.atranslate(
+            text, language_pair, model=model, custom_terms=custom_terms, timeout=timeout
+        )
 
     async def atranscribe(
         self,

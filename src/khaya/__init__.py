@@ -26,6 +26,7 @@ from .exceptions import (
 )
 from .khaya_client import KhayaClient
 from .models import (
+    CustomTerms,
     SegmentTiming,
     SynthesisResult,
     Timings,
@@ -51,6 +52,8 @@ __all__ = [
     "Timings",
     "WordTiming",
     "SegmentTiming",
+    # Request options
+    "CustomTerms",
     # Exceptions
     "APIError",
     "APIConnectionError",
