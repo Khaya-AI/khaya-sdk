@@ -371,3 +371,21 @@ def test_build_server_is_still_reachable_from_the_package():
     from khaya.mcp import build_server as lazy
 
     assert lazy is build_server
+
+
+def test_console_script_keeps_request_urls_out_of_the_logs(monkeypatch):
+    """An ASR URL carries the key terms, which httpx would log at INFO."""
+    import logging
+
+    import khaya.mcp.__main__ as entry
+    import khaya.mcp.server as server_module
+
+    class Server:
+        def run(self, transport: str) -> None:
+            self.transport = transport
+
+    monkeypatch.setattr(server_module, "build_server", lambda: Server())
+    httpx_logger = logging.getLogger("httpx")
+    monkeypatch.setattr(httpx_logger, "level", logging.NOTSET)
+    entry.main()
+    assert httpx_logger.level == logging.WARNING
