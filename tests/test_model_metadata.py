@@ -52,7 +52,9 @@ class TestAnsweringModel:
 class TestResultsCarryTheModel:
     def test_translation(self, respx_mock):
         respx_mock.post(TRANSLATE_URL).mock(
-            return_value=httpx.Response(200, json={"text": "Maakye"}, headers={"X-Model": "pra-mt@1"})
+            return_value=httpx.Response(
+                200, json={"text": "Maakye"}, headers={"X-Model": "pra-mt@1"}
+            )
         )
         assert make_client().translate("Good morning", "eng-twi").model == "pra-mt@1"
 

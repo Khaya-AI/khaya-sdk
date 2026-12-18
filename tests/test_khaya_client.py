@@ -119,10 +119,14 @@ class TestTranslate:
         )
         assert (await make_client().atranslate("Good morning", "eng-twi")).text == "Maakye"
 
-    def test_request_body_uses_the_in_lang_format(self, respx_mock):
+    def test_request_body_uses_the_text_and_language_fields(self, respx_mock):
         route = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
         make_client().translate("Hello", "eng-twi")
-        assert json.loads(route.calls.last.request.content) == {"in": "Hello", "lang": "eng-twi"}
+        assert json.loads(route.calls.last.request.content) == {
+            "text": "Hello",
+            "source_language": "eng",
+            "target_language": "twi",
+        }
 
 
 # ---------------------------------------------------------------------------

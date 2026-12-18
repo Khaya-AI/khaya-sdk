@@ -84,7 +84,8 @@ async def test_translate_returns_text(server, respx_mock):
 async def test_translate_defaults_to_iso_codes(server, respx_mock):
     route = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
     await server.call_tool("translate", {"text": "Good morning"})
-    assert json.loads(route.calls.last.request.content)["lang"] == "eng-twi"
+    body = json.loads(route.calls.last.request.content)
+    assert (body["source_language"], body["target_language"]) == ("eng", "twi")
 
 
 async def test_transcribe_surfaces_warnings_and_timings(server, respx_mock, tmp_path):
