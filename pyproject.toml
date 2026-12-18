@@ -78,6 +78,7 @@ addopts = "--cov=src/khaya --cov-report=term-missing --cov-fail-under=80"
 asyncio_mode = "auto"
 markers = [
     "integration: marks tests that require a real API key (deselect with -m 'not integration')",
+    "new_services: integration tests that need the new Khaya gateway and models",
 ]
 
 [tool.mypy]

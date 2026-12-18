@@ -7,7 +7,14 @@ import pytest
 
 from khaya import CustomTerms
 from khaya.exceptions import ServerError
-from tests._support import ASR_URL, BASE_URL, TRANSLATE_URL, TTS_URL, WAV_BYTES, make_client
+from tests._support import (
+    ASR_URL,
+    BASE_URL,
+    TRANSLATE_URL,
+    TTS_URL,
+    WAV_BYTES,
+    make_client,
+)
 
 KEY = "sk-secret-key-123"
 TEXT = "Confidential patient note"
