@@ -5,7 +5,14 @@ import pytest
 
 from khaya import CustomTerms
 from khaya.exceptions import AuthenticationError, BadRequestError, ServerError
-from tests._support import ASR_URL, TRANSLATE_URL, TTS_URL, WAV_BYTES, make_client, validation_error
+from tests._support import (
+    ASR_URL,
+    TRANSLATE_URL,
+    TTS_URL,
+    WAV_BYTES,
+    make_client,
+    validation_error,
+)
 
 
 def translate(client):
