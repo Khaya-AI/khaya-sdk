@@ -428,19 +428,32 @@ class TestSynthesize:
         make_client().synthesize("Hello", "twi")
         assert "speaker_id" not in json.loads(route.calls.last.request.content)
 
-    @pytest.mark.parametrize("speaker", ["male_low", "male_high", "female"])
-    def test_every_supported_speaker_is_accepted(self, respx_mock, speaker):
+    @pytest.mark.parametrize("speaker", ["male_low", "male_high", "female", "female_high"])
+    def test_every_speaker_reaches_the_api(self, respx_mock, speaker):
         respx_mock.post(TTS_URL).mock(
             return_value=httpx.Response(200, content=WAV_BYTES, headers=AUDIO_HEADERS)
         )
         assert make_client().synthesize("Hello", "twi", speaker=speaker).audio == WAV_BYTES
 
-    def test_unknown_speaker_raises_before_any_request(self, respx_mock):
-        route = respx_mock.post(TTS_URL)
-        with pytest.raises(TTSGenerationError, match="Unknown speaker"):
+    def test_unknown_speaker_is_left_to_the_api(self, respx_mock):
+        body = {
+            "detail": {
+                "error": "VALIDATION_FAILED",
+                "message": "The request payload contains invalid parameters.",
+                "details": [
+                    {
+                        "code": "INVALID_SPEAKER",
+                        "message": "Unknown speaker 'robot'. Valid: female, male_high, male_low",
+                        "target": "speaker_id",
+                    }
+                ],
+            }
+        }
+        route = respx_mock.post(TTS_URL).mock(return_value=httpx.Response(400, json=body))
+        with pytest.raises(BadRequestError) as exc:
             make_client().synthesize("Hello", "twi", speaker="robot")
-        # Must not burn a request.
-        assert route.call_count == 0
+        assert json.loads(route.calls.last.request.content)["speaker_id"] == "robot"
+        assert exc.value.detail_codes == ["INVALID_SPEAKER"]
 
     def test_non_audio_200_raises_rather_than_returning_html(self, respx_mock):
         respx_mock.post(TTS_URL).mock(
