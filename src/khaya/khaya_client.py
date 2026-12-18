@@ -152,8 +152,9 @@ class KhayaClient:
         Args:
             text: The text to convert to speech.
             language: Target language code (e.g. ``"twi"`` for Asante Twi).
-            speaker: Optional speaker voice — ``"male_low"``, ``"male_high"``,
-                or ``"female"``.
+            speaker: Voice, e.g. ``"female"``. Voices depend on the model
+                and language; ``speakers()`` lists them. The API rejects an
+                unknown voice with ``INVALID_SPEAKER``.
             timeout: Seconds to wait for this call, overriding
                 ``Settings.timeout``.
 

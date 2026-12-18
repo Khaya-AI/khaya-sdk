@@ -3,7 +3,6 @@ from typing import Any
 
 import httpx
 
-from khaya.constants import SUPPORTED_TTS_SPEAKERS
 from khaya.exceptions import TTSGenerationError
 from khaya.models import SynthesisResult, Usage
 from khaya.services.base_api import BaseApi
@@ -21,14 +20,8 @@ def _build_payload(text: str, language: str, speaker: str | None) -> dict[str, A
     # .strip(): whitespace-only text is billed and returns invented speech.
     if not isinstance(text, str) or not text.strip() or not language:
         raise TTSGenerationError("Text and language are required", 400)
-    # Checked client-side to fail fast without a round trip; the API also
-    # validates, returning INVALID_SPEAKER naming the accepted values.
-    if speaker is not None and speaker not in SUPPORTED_TTS_SPEAKERS:
-        raise TTSGenerationError(
-            f"Unknown speaker {speaker!r}. Supported speakers: "
-            f"{', '.join(sorted(SUPPORTED_TTS_SPEAKERS))}",
-            400,
-        )
+    # Voices are not checked here: they depend on the model and language, and
+    # the API rejects an unknown one with INVALID_SPEAKER, naming the valid ones.
     payload: dict[str, Any] = {"text": text, "language": language}
     if speaker is not None:
         # The wire field is speaker_id. Sending "speaker" is silently dropped:
@@ -72,9 +65,9 @@ class TtsService:
         Args:
             text: The text to synthesize.
             language: The language code (e.g. ``"twi"`` for Asante Twi).
-            speaker: Optional speaker voice. One of ``"male_low"``,
-                ``"male_high"``, or ``"female"``. Defaults to the API default
-                when not provided.
+            speaker: Voice, e.g. ``"female"``. Voices depend on the model and
+                language; ``client.speakers(language, model=...)`` lists them.
+                Omit it for the API default.
             timeout: Seconds to wait for this call, overriding
                 ``Settings.timeout``.
 
@@ -82,10 +75,12 @@ class TtsService:
             SynthesisResult with raw audio bytes and a save() helper.
 
         Raises:
-            TTSGenerationError: If text or language are empty, if speaker is
-                not a supported voice, or if the response body is not audio.
+            TTSGenerationError: If text or language are empty, or if the
+                response body is not audio.
             AuthenticationError: If no API key is configured.
-            APIError: On HTTP errors from the API.
+            BadRequestError: If the API rejects an option, e.g. an unknown
+                voice (``INVALID_SPEAKER`` in ``detail_codes``).
+            APIError: On other HTTP errors from the API.
         """
         payload = _build_payload(text, language, speaker)
         logger.debug(

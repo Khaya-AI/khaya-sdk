@@ -19,7 +19,7 @@ from khaya.constants import (
     SUPPORTED_TTS_LANGUAGES,
     SUPPORTED_TTS_SPEAKERS,
 )
-from khaya.exceptions import APIError, AuthenticationError, TTSGenerationError
+from khaya.exceptions import APIError, AuthenticationError, BadRequestError
 from khaya.models import SynthesisResult, TranscriptionResult, TranslationResult
 
 AUDIO_FIXTURE = Path(__file__).parent / "me_ho_ye.wav"
@@ -189,10 +189,10 @@ def test_speaker_reaches_the_api_under_the_field_it_reads(integration_client):
 
 
 @pytest.mark.integration
-def test_unknown_speaker_is_rejected_client_side(integration_client):
-    """The API accepts any speaker string; this asserts the SDK does not."""
-    with pytest.raises(TTSGenerationError, match="Unknown speaker"):
+def test_unknown_speaker_is_rejected_by_the_api(integration_client):
+    with pytest.raises(BadRequestError) as exc:
         integration_client.synthesize("Me ho yɛ", "twi", speaker="robot")
+    assert any(d.get("target") == "speaker_id" for d in exc.value.details)
 
 
 # ---------------------------------------------------------------------------

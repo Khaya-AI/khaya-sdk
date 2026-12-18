@@ -155,13 +155,27 @@ async def test_list_languages_refresh_reads_the_live_catalogue(server, respx_moc
 # ---------------------------------------------------------------------------
 
 
-async def test_sdk_errors_reach_the_model_as_actionable_text(server, tmp_path):
+async def test_sdk_errors_reach_the_model_as_actionable_text(server, tmp_path, respx_mock):
     """MCP converts a raised exception into is_error plus the message.
 
     The message must name the valid options so the model can retry correctly.
     """
     from mcp.server.mcpserver.exceptions import ToolError
 
+    body = {
+        "detail": {
+            "error": "VALIDATION_FAILED",
+            "message": "The request payload contains invalid parameters.",
+            "details": [
+                {
+                    "code": "INVALID_SPEAKER",
+                    "message": "Valid voices: female, male_high, male_low",
+                    "target": "speaker_id",
+                }
+            ],
+        }
+    }
+    respx_mock.post(TTS_URL).mock(return_value=httpx.Response(400, json=body))
     # mcp 2.1+ hides the message of any exception that is not a ToolError, so
     # this fails if the server stops translating SDK errors.
     with pytest.raises(ToolError, match="male_high"):
