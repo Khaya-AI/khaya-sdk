@@ -90,7 +90,7 @@ with KhayaClient(os.environ["KHAYA_API_KEY"]) as khaya:
     khaya.translate("Ina kwana?", "hau-yor", model="pra-mt")
     khaya.translate(
         "Good morning.", "eng-twi", model="pra-mt",
-        custom_terms=CustomTerms(phrases={"Good morning.": "Maakye!"}, keep=["Khaya"]),
+        custom_terms=CustomTerms(phrases={"Good morning.": "Maakye."}, keep=["Khaya"]),
     )
 
     # birim-asr: key terms help it spell names right

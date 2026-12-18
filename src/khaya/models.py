@@ -79,8 +79,10 @@ class CustomTerms:
 
     Attributes:
         phrases: Whole texts with a fixed translation. When the input matches
-            one exactly, its translation is returned. Use for greetings,
-            button labels and approved legal or medical wording.
+            one exactly, its translation is returned, ending with the input's
+            final punctuation (``{"Good morning.": "Maakye!"}`` gives
+            ``"Maakye."``). Use for greetings, button labels and approved
+            legal or medical wording.
         glossary: Terms to translate a fixed way inside a sentence, e.g.
             ``{"pineapple": "aborɔbɛ"}``. Use for product or domain vocabulary.
         keep: Terms to leave untranslated, such as names of people, brands
@@ -89,7 +91,7 @@ class CustomTerms:
     Example::
 
         terms = CustomTerms(
-            phrases={"Good morning.": "Maakye!"},
+            phrases={"Good morning.": "Maakye."},
             glossary={"pineapple": "aborɔbɛ"},
             keep=["Kofi Annan"],
         )

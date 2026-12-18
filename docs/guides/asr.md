@@ -111,8 +111,8 @@ result = khaya.transcribe(
 
 ## Choosing a model
 
-Pass `model` to choose the ASR model, and read `result.model` to see which one
-answered. The version after `@` changes with each release, so treat it as a
+ASR has one model today, `birim-asr`, so `model` is optional; read
+`result.model` to see which version answered (e.g. `"birim-asr@2"`). The version after `@` changes with each release, so treat it as a
 label. See [Choosing a Model](models.md).
 
 ## Supported languages

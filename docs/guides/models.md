@@ -1,9 +1,9 @@
 # Choosing a Model
 
-Each service has a default model and a newer one you can opt into. The newer
-models add the features in the service guides: custom translation terms and
-direct pairs, ASR key terms and more languages, and a new voice model with tone
-marks.
+Translation and text-to-speech each have a newer model you can opt into:
+`pra-mt` adds custom terms and direct pairs, and `volta-tts` adds a new voice
+and tone marks. Speech recognition has one model, `birim-asr`, whose newer
+version adds key terms and more languages without you choosing anything.
 
 !!! warning "Needs the new Khaya services"
     The newer models are not on production yet. Until they are, the API may
@@ -13,7 +13,7 @@ marks.
 | Service | Default | Newer model | What it adds |
 |---------|---------|-------------|--------------|
 | Translation | per-pair models (12 languages, each paired with English) | `pra-mt` | 42 languages, any two paired directly, [custom terms](translation.md#custom-terms) |
-| Speech recognition | `birim-asr` | `birim-asr` (version 2) | [Key terms](asr.md#key-terms), Lingala, Luganda, Fula and Kposo |
+| Speech recognition | `birim-asr` | none: version 2 of `birim-asr` is the default where the new service runs | [Key terms](asr.md#key-terms), Lingala, Luganda, Fula and Kposo |
 | Text-to-speech | `multi` (16 kHz) | `volta-tts` (24 kHz) | A fourth Twi voice, [tone marks](tts.md#tone-marks), more languages, numbers read aloud |
 
 The newer models are **opt-in**: you get one only by passing `model`. The SDK
