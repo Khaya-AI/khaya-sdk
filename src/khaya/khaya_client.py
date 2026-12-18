@@ -1,3 +1,5 @@
+from types import TracebackType
+
 from khaya.config import Settings
 from khaya.models import SynthesisResult, TranscriptionResult, TranslationResult
 from khaya.services.asr import AsrService, AudioInput, Granularity
@@ -52,7 +54,12 @@ class KhayaClient:
     def __enter__(self) -> "KhayaClient":
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         self.http_client.close()
 
     # --- Async context manager ---
@@ -60,7 +67,12 @@ class KhayaClient:
     async def __aenter__(self) -> "KhayaClient":
         return self
 
-    async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         await self.http_client.aclose()
 
     # --- Sync API ---

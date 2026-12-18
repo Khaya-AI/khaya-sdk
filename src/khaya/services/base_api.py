@@ -5,6 +5,7 @@ import random
 import re
 import time
 from importlib.metadata import version
+from types import TracebackType
 from typing import Any
 
 import httpx
@@ -207,7 +208,7 @@ def _backoff_delay(attempt: int) -> float:
 
     Uncapped, ``retry_attempts=10`` sleeps for ~8.5 uninterruptible minutes.
     """
-    return min((2**attempt) + random.uniform(0, 1), MAX_RETRY_AFTER_SECONDS)
+    return min(float(2**attempt) + random.uniform(0, 1), MAX_RETRY_AFTER_SECONDS)
 
 
 def _retry_after_delay(response: httpx.Response | None) -> float | None:
@@ -275,7 +276,12 @@ class BaseApi:
     def __enter__(self) -> "BaseApi":
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         self.close()
 
     # --- Context manager (async) ---
@@ -283,7 +289,12 @@ class BaseApi:
     async def __aenter__(self) -> "BaseApi":
         return self
 
-    async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         await self.aclose()
 
     def close(self) -> None:
@@ -341,7 +352,7 @@ class BaseApi:
         logger.debug("Backing off %.1fs before next attempt", delay)
         await asyncio.sleep(delay)
 
-    def request(self, method: str, url: str, **kwargs) -> httpx.Response:
+    def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
         """Make a synchronous HTTP request with retry logic.
 
         Args:
@@ -423,7 +434,7 @@ class BaseApi:
             raise last_exc
         raise APIError("Request failed after retries", 0)  # pragma: no cover
 
-    async def arequest(self, method: str, url: str, **kwargs) -> httpx.Response:
+    async def arequest(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
         """Make an asynchronous HTTP request with retry logic.
 
         Args:

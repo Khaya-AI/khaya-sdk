@@ -31,7 +31,7 @@ def _translated_text(response: httpx.Response) -> str:
     if isinstance(body, str):
         return body
     if isinstance(body, dict) and isinstance(body.get("text"), str):
-        return body["text"]
+        return str(body["text"])
     raise TranslationError(
         f"Unexpected translation response: {str(body)[:200]}", response.status_code
     )
