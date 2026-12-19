@@ -245,6 +245,52 @@ class TestSave:
             make_client().synthesize_stream("Maakye", "twi").save(str(tmp_path / "no" / "x.wav"))
 
 
+class TestSaveKeepsTheOldFileOnFailure:
+    """save() must not destroy an existing file when the stream fails."""
+
+    def test_api_error_leaves_the_old_file(self, respx_mock, tmp_path):
+        out = tmp_path / "narration.wav"
+        out.write_bytes(b"yesterday's audio")
+        respx_mock.post(TTS_URL).mock(
+            return_value=httpx.Response(400, json=validation_error("TEXT_TOO_LONG", "text"))
+        )
+        with pytest.raises(BadRequestError):
+            make_client().synthesize_stream("Maakye", "twi").save(str(out))
+        assert out.read_bytes() == b"yesterday's audio"
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["narration.wav"]
+
+    def test_broken_stream_leaves_the_old_file(self, respx_mock, tmp_path):
+        out = tmp_path / "narration.wav"
+        out.write_bytes(b"yesterday's audio")
+        respx_mock.post(TTS_URL).mock(
+            return_value=streamed(Chunks([wav_header(), PCM[:100]], httpx.ReadError("reset")))
+        )
+        with pytest.raises(APIConnectionError):
+            make_client().synthesize_stream("Maakye", "twi").save(str(out))
+        assert out.read_bytes() == b"yesterday's audio"
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["narration.wav"]
+
+    def test_success_replaces_the_old_file(self, respx_mock, tmp_path):
+        out = tmp_path / "narration.wav"
+        out.write_bytes(b"yesterday's audio")
+        respx_mock.post(TTS_URL).mock(return_value=streamed(Chunks(wav_chunks())))
+        make_client().synthesize_stream("Maakye", "twi").save(str(out))
+        with wave.open(str(out)) as audio:
+            assert audio.readframes(audio.getnframes()) == PCM
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["narration.wav"]
+
+    async def test_async_broken_stream_leaves_the_old_file(self, respx_mock, tmp_path):
+        out = tmp_path / "narration.mp3"
+        out.write_bytes(b"yesterday's audio")
+        respx_mock.post(TTS_URL).mock(
+            return_value=streamed(Chunks([b"ID3"], httpx.ReadError("reset")), "audio/mp3")
+        )
+        with pytest.raises(APIConnectionError):
+            await make_client().asynthesize_stream("Maakye", "twi").save(str(out))
+        assert out.read_bytes() == b"yesterday's audio"
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["narration.mp3"]
+
+
 class TestFixWavSizes:
     def test_complete_wav_is_left_alone(self):
         original = wav_header(riff=36 + len(PCM), data=len(PCM)) + PCM

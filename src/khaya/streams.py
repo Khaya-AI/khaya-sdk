@@ -2,6 +2,7 @@
 
 import logging
 import os
+import secrets
 import struct
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import dataclass
@@ -54,6 +55,18 @@ def _write_error(path: str, error: OSError) -> TTSGenerationError:
     parent = os.path.dirname(os.path.abspath(path))
     hint = "" if os.path.isdir(parent) else f" (no such directory: {parent})"
     return TTSGenerationError(f"Could not write audio to {path!r}{hint}", 400)
+
+
+def _partial_path(path: str) -> str:
+    """A unique file beside ``path``, so the final rename stays on one disk."""
+    return f"{path}.{secrets.token_hex(4)}.part"
+
+
+def _discard(partial: str) -> None:
+    try:
+        os.remove(partial)
+    except FileNotFoundError:
+        pass
 
 
 @dataclass(frozen=True)
@@ -153,19 +166,30 @@ class SynthesisStream(_StreamInfo):
     def save(self, path: str) -> None:
         """Write the whole stream to a file.
 
-        A streamed WAV header carries placeholder sizes; they are corrected
-        once the audio is written, so the file plays in any player.
+        The audio goes to a temporary file beside ``path``, which replaces
+        ``path`` only once the stream is complete: if the request fails or
+        the stream breaks, an existing file at ``path`` is left as it was. A
+        streamed WAV header carries placeholder sizes; they are corrected
+        before the move, so the file plays in any player.
 
         Raises:
             TTSGenerationError: If the destination cannot be written.
+            APIError: If the request fails or the stream breaks.
         """
+        partial = _partial_path(path)
+        saved = False
         try:
-            with open(path, "w+b") as file:
+            with open(partial, "x+b") as file:
                 for chunk in self:
                     file.write(chunk)
                 fix_wav_sizes(file)
+            os.replace(partial, path)
+            saved = True
         except OSError as e:
             raise _write_error(path, e) from e
+        finally:
+            if not saved:
+                _discard(partial)
 
     def close(self) -> None:
         """Close the connection. Safe to call more than once."""
@@ -225,13 +249,20 @@ class AsyncSynthesisStream(_StreamInfo):
 
     async def save(self, path: str) -> None:
         """Write the whole stream to a file. See `SynthesisStream.save`."""
+        partial = _partial_path(path)
+        saved = False
         try:
-            with open(path, "w+b") as file:
+            with open(partial, "x+b") as file:
                 async for chunk in self:
                     file.write(chunk)
                 fix_wav_sizes(file)
+            os.replace(partial, path)
+            saved = True
         except OSError as e:
             raise _write_error(path, e) from e
+        finally:
+            if not saved:
+                _discard(partial)
 
     async def aclose(self) -> None:
         """Close the connection. Safe to call more than once."""
