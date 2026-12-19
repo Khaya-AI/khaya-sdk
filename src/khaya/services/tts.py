@@ -261,13 +261,18 @@ class TtsService:
             source = self.http_client.open_stream(
                 "POST", self.endpoint, json=_stream_payload(request), timeout=timeout
             )
+            # Closed on any failure, including an error or interrupt while the
+            # body of a non-audio response is read.
+            opened = False
             try:
                 if not is_audio(source.headers, b""):
                     raise _not_audio(source, source.read())
-                return source, _stream_headers(source, request)
-            except TTSGenerationError:
-                source.close()
-                raise
+                headers = _stream_headers(source, request)
+                opened = True
+                return source, headers
+            finally:
+                if not opened:
+                    source.close()
 
         return SynthesisStream(language, opener)
 
@@ -290,13 +295,17 @@ class TtsService:
             source = await self.http_client.aopen_stream(
                 "POST", self.endpoint, json=_stream_payload(request), timeout=timeout
             )
+            # Closed on any failure, including cancellation mid-read.
+            opened = False
             try:
                 if not is_audio(source.headers, b""):
                     raise _not_audio(source, await source.read())
-                return source, _stream_headers(source, request)
-            except TTSGenerationError:
-                await source.aclose()
-                raise
+                headers = _stream_headers(source, request)
+                opened = True
+                return source, headers
+            finally:
+                if not opened:
+                    await source.aclose()
 
         return AsyncSynthesisStream(language, opener)
 

@@ -195,6 +195,13 @@ class TestRetryAndErrors:
             make_client().synthesize_stream("Maakye", "twi").open()
         assert body.closed
 
+    def test_failed_read_of_a_non_audio_body_still_closes(self, respx_mock):
+        body = Chunks([b"<html>"], httpx.ReadError("reset"))
+        respx_mock.post(TTS_URL).mock(return_value=streamed(body, "text/html"))
+        with pytest.raises(APIConnectionError):
+            make_client().synthesize_stream("Maakye", "twi").open()
+        assert body.closed
+
     def test_bad_input_is_rejected_at_the_call(self, respx_mock):
         route = respx_mock.post(TTS_URL)
         with pytest.raises(TTSGenerationError, match="Text and language"):
@@ -401,6 +408,31 @@ class TestAsyncStream:
         respx_mock.post(TTS_URL).mock(return_value=streamed(body, "text/plain"))
         with pytest.raises(TTSGenerationError, match="Expected audio"):
             await make_client().asynthesize_stream("Maakye", "twi").open()
+        assert body.closed
+
+    async def test_failed_read_of_a_non_audio_body_still_closes(self, respx_mock):
+        body = Chunks([b"<html>"], httpx.ReadError("reset"))
+        respx_mock.post(TTS_URL).mock(return_value=streamed(body, "text/html"))
+        with pytest.raises(APIConnectionError):
+            await make_client().asynthesize_stream("Maakye", "twi").open()
+        assert body.closed
+
+    async def test_cancelled_while_opening_still_closes(self, respx_mock):
+        reading = asyncio.Event()
+
+        class Stalled(Chunks):
+            async def __aiter__(self):
+                reading.set()
+                await asyncio.sleep(10)
+                yield b"never"
+
+        body = Stalled([])
+        respx_mock.post(TTS_URL).mock(return_value=streamed(body, "text/html"))
+        task = asyncio.create_task(make_client().asynthesize_stream("Maakye", "twi").open())
+        await reading.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
         assert body.closed
 
     async def test_save_fixes_the_wav_header(self, respx_mock, tmp_path):
