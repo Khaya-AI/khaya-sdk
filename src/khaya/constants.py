@@ -8,32 +8,34 @@ RETRY_ATTEMPTS = 3
 # The SDK calls v1 of each service. These lists come from whichever version
 # publishes a catalogue, then checked against v1.
 
-# Translation pairs, source-target. From /v1/languages, which reports
-# three-letter codes; /v1/translate accepts both forms.
+# Translation pairs for the default (per-pair) models, source-target, in the
+# ISO 639-3 codes that /translate/v1/languages reports. The API still accepts
+# the older two-letter forms (en-tw) but warns that they are deprecated.
+# pra-mt pairs any two of its languages; ask languages("translation", model=...).
 SUPPORTED_LANGUAGE_PAIRS: frozenset[str] = frozenset(
     {
-        "en-tw",  # English → Twi
-        "tw-en",  # Twi → English
-        "en-ee",  # English → Ewe
-        "ee-en",  # Ewe → English
-        "en-gaa",  # English → Ga
-        "gaa-en",  # Ga → English
-        "en-fat",  # English → Fante
-        "fat-en",  # Fante → English
-        "en-yo",  # English → Yoruba
-        "yo-en",  # Yoruba → English
-        "en-dag",  # English → Dagbani
-        "dag-en",  # Dagbani → English
-        "en-ki",  # English → Kikuyu
-        "ki-en",  # Kikuyu → English
-        "en-gur",  # English → Gurune
-        "gur-en",  # Gurune → English
-        "en-luo",  # English → Luo
-        "luo-en",  # Luo → English
-        "en-mer",  # English → Kimeru
-        "mer-en",  # Kimeru → English
-        "en-kus",  # English → Kusaal
-        "kus-en",  # Kusaal → English
+        "eng-twi",  # English → Twi
+        "twi-eng",  # Twi → English
+        "eng-ewe",  # English → Ewe
+        "ewe-eng",  # Ewe → English
+        "eng-gaa",  # English → Ga
+        "gaa-eng",  # Ga → English
+        "eng-fat",  # English → Fante
+        "fat-eng",  # Fante → English
+        "eng-yor",  # English → Yoruba
+        "yor-eng",  # Yoruba → English
+        "eng-dag",  # English → Dagbani
+        "dag-eng",  # Dagbani → English
+        "eng-kik",  # English → Kikuyu
+        "kik-eng",  # Kikuyu → English
+        "eng-gur",  # English → Gurune
+        "gur-eng",  # Gurune → English
+        "eng-luo",  # English → Luo
+        "luo-eng",  # Luo → English
+        "eng-mer",  # English → Kimeru
+        "mer-eng",  # Kimeru → English
+        "eng-kus",  # English → Kusaal
+        "kus-eng",  # Kusaal → English
     }
 )
 

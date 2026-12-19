@@ -23,6 +23,7 @@ from khaya import CustomTerms, KhayaClient
 from khaya.config import Settings
 from khaya.constants import (
     SUPPORTED_ASR_LANGUAGES,
+    SUPPORTED_LANGUAGE_PAIRS,
     SUPPORTED_TTS_LANGUAGES,
     SUPPORTED_TTS_SPEAKERS,
 )
@@ -253,6 +254,23 @@ def test_tts_route_works(integration_client):
 def _catalogue(client, path):
     response = client.http_client.request("GET", f"{client.config.base_url}{path}")
     return response.json()["languages"]
+
+
+@pytest.mark.integration
+def test_translation_pairs_match_the_live_catalogue(integration_client):
+    live = {language.code for language in integration_client.languages("translation")}
+    assert live == {code for pair in SUPPORTED_LANGUAGE_PAIRS for code in pair.split("-")}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "pair", sorted(p for p in SUPPORTED_LANGUAGE_PAIRS if p.startswith("eng-"))
+)
+def test_listed_pairs_are_current_codes(integration_client, pair):
+    """The listed codes must not be ones the API flags as deprecated."""
+    result = integration_client.translate("Good morning", pair)
+    assert result.text.strip()
+    assert result.warnings == []
 
 
 @pytest.mark.integration
