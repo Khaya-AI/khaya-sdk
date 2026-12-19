@@ -7,11 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.5.0](https://github.com/Khaya-AI/khaya-sdk/compare/v0.4.0...v0.5.0) (2026-12-19)
 
+Opt into Khaya's newer models: `pra-mt` for translation and `volta-tts` for
+speech, and use the new `birim-asr` features. They are opt-in: the API's
+defaults are unchanged, and the SDK sends no `model` unless you pass one, so it
+follows the API when its defaults change. See
+[Choosing a Model](https://khaya-sdk.readthedocs.io/en/latest/guides/models/).
+
+Highlights: `model=` on every method; `CustomTerms` for translation and
+`key_terms=` for transcription (both best effort); tone marks, MP3/OGG output
+and streaming (`synthesize_stream`); `models()`, `languages()` and
+`speakers()`; the answering model on every result; error classes by cause and
+a per-call `timeout`; audio as bytes or file objects in `transcribe`.
 
 ### ⚠ BREAKING CHANGES
 
-* let the API validate TTS voices
-* an unknown speaker now raises BadRequestError from the API (INVALID_SPEAKER in detail_codes) instead of TTSGenerationError. Both subclass APIError.
+* The SDK no longer checks TTS voices itself, because they depend on the model
+  and language (it blocked `female_high`). An unknown `speaker` now raises
+  `BadRequestError` from the API, with `INVALID_SPEAKER` in `detail_codes`,
+  instead of `TTSGenerationError` before the request. Both subclass `APIError`:
+  catch that to handle either.
+
+### Deprecated
+
+* `transcribe(audio_file_path=...)`: pass the path, bytes or a binary file
+  object as the first argument, `audio`. The old keyword warns and still works.
 
 ### Features
 
