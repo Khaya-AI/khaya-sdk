@@ -1,5 +1,6 @@
 """Entry point for the ``khaya-mcp`` console script."""
 
+import logging
 import sys
 
 
@@ -16,6 +17,8 @@ def main() -> None:
     except MissingAPIKeyError as e:
         sys.exit(str(e))
 
+    # httpx logs each request URL at INFO, and an ASR URL carries the key terms.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     server.run(transport="stdio")
 
 

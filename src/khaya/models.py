@@ -1,8 +1,15 @@
 import os
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Literal
 
 from khaya.exceptions import TTSGenerationError
+
+# Audio formats the TTS API can return.
+AudioFormat = Literal["wav", "mp3", "ogg"]
+
+# The three Khaya services.
+Service = Literal["translation", "asr", "tts"]
 
 
 def _number(value: str | None) -> int | float | None:
@@ -61,6 +68,41 @@ class Usage:
         return usage if usage != cls() else None
 
 
+@dataclass(frozen=True)
+class CustomTerms:
+    """Wording rules for one translation. Needs a model that supports them.
+
+    The terms apply to this request only; nothing is stored. They are best
+    effort: ``phrases`` are applied reliably, but the model often ignores
+    ``glossary`` and ``keep`` entries and returns a normal translation with no
+    warning. If a term must appear, check for it in ``result.text``.
+
+    Attributes:
+        phrases: Whole texts with a fixed translation. When the input matches
+            one exactly, its translation is returned, ending with the input's
+            final punctuation (``{"Good morning.": "Maakye!"}`` gives
+            ``"Maakye."``). Use for greetings, button labels and approved
+            legal or medical wording.
+        glossary: Terms to translate a fixed way inside a sentence, e.g.
+            ``{"pineapple": "aborɔbɛ"}``. Use for product or domain vocabulary.
+        keep: Terms to leave untranslated, such as names of people, brands
+            and products.
+
+    Example::
+
+        terms = CustomTerms(
+            phrases={"Good morning.": "Maakye."},
+            glossary={"pineapple": "aborɔbɛ"},
+            keep=["Kofi Annan"],
+        )
+        khaya.translate(text, "eng-twi", model="pra-mt", custom_terms=terms)
+    """
+
+    phrases: Mapping[str, str] = field(default_factory=dict)
+    glossary: Mapping[str, str] = field(default_factory=dict)
+    keep: Sequence[str] = ()
+
+
 @dataclass
 class TranslationResult:
     """Result returned by `KhayaClient.translate()` and `KhayaClient.atranslate()`.
@@ -71,12 +113,21 @@ class TranslationResult:
         target_language: Target language code (e.g. ``"tw"``).
         usage: Credit cost and rate limit headers from the response, or None
             if the gateway sent none.
+        warnings: Advisories from the API, such as a deprecated language code
+            or a custom term it could not read.
+        model: The model that answered, with its version (e.g.
+            ``"pra-mt@1"``), from the ``X-Model`` header. None when the
+            response does not say, which is the case unless you pass
+            ``model``. Treat it as a label: the version changes with each
+            release.
     """
 
     text: str
     source_language: str
     target_language: str
     usage: Usage | None = field(default=None, compare=False)
+    warnings: list[str] = field(default_factory=list)
+    model: str | None = field(default=None, compare=False)
 
 
 @dataclass
@@ -142,6 +193,10 @@ class TranscriptionResult:
         timings: Alignment data when ``timestamps`` was requested, else None.
         usage: Credit cost and rate limit headers from the response, or None
             if the gateway sent none.
+        model: The model that answered, with its version (e.g.
+            ``"birim-asr@2"``), from the ``X-Model`` header or the response
+            body. None when the response does not say. Treat it as a label:
+            the version changes with each release.
     """
 
     text: str
@@ -149,6 +204,7 @@ class TranscriptionResult:
     warnings: list[str] = field(default_factory=list)
     timings: Timings | None = None
     usage: Usage | None = field(default=None, compare=False)
+    model: str | None = field(default=None, compare=False)
 
 
 @dataclass
@@ -160,11 +216,21 @@ class SynthesisResult:
         language: Language code used for synthesis (e.g. ``"tw"``).
         usage: Credit cost and rate limit headers from the response, or None
             if the gateway sent none.
+        model: The model that answered, with its version (e.g.
+            ``"volta-tts@1"``), from the ``X-Model`` header. None when the
+            response does not say, which is the case unless you pass
+            ``model``.
+        audio_format: The format of ``audio`` (``"wav"``, ``"mp3"`` or
+            ``"ogg"``), read from the response, or None if it does not say.
+            WAV from the API is 32-bit float, which Python's ``wave`` module
+            cannot read; use a library such as ``soundfile``.
     """
 
     audio: bytes
     language: str
     usage: Usage | None = field(default=None, compare=False)
+    model: str | None = field(default=None, compare=False)
+    audio_format: str | None = None
 
     def save(self, path: str) -> None:
         """Write the audio bytes to a file.
@@ -183,3 +249,31 @@ class SynthesisResult:
             parent = os.path.dirname(os.path.abspath(path))
             hint = "" if os.path.isdir(parent) else f" (no such directory: {parent})"
             raise TTSGenerationError(f"Could not write audio to {path!r}{hint}", 400) from e
+
+
+@dataclass(frozen=True)
+class ModelCatalogue:
+    """The models a service offers, from `KhayaClient.models()`.
+
+    Attributes:
+        models: Model names to pass as ``model``, e.g. ``["multi", "volta-tts"]``.
+        default: The model used when you pass no ``model``, or None when the
+            service does not name one (translation's older per-pair models).
+    """
+
+    models: list[str]
+    default: str | None
+
+
+@dataclass(frozen=True)
+class Language:
+    """A language a service accepts, from `KhayaClient.languages()`.
+
+    Attributes:
+        code: The code to pass as ``language`` (or in ``language_pair``),
+            e.g. ``"twi"``.
+        name: Its English name, e.g. ``"Twi"``.
+    """
+
+    code: str
+    name: str

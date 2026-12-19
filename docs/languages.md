@@ -4,7 +4,8 @@ Reference data for all three services, generated from the API's own catalogues
 and pinned by a test so it cannot drift from `khaya.constants`.
 
 These lists are **not** a whitelist. The SDK sends whatever code you pass and
-lets the API decide — see [why](internals.md#service-layer).
+lets the API decide — see [why](internals.md#service-layer). For the live list,
+for any model, ask the API: `khaya.languages(service, model=...)`.
 
 ## Language codes: legacy and ISO 639-3
 
@@ -29,8 +30,9 @@ Note that ASR and TTS use different codes for some languages: Konkomba
 
 ## Translation pairs
 
-Format: `"<source>-<target>"`. All pairs are bidirectional with English as the
-pivot.
+The default translation models. Format: `"<source>-<target>"`. All pairs are
+bidirectional with English as the pivot. The `pra-mt` model
+([below](#pra-mt-languages)) pairs any two of its languages.
 
 | Pair | Direction |
 |------|-----------|
@@ -56,6 +58,63 @@ pivot.
 | `tw-en` | Twi → English |
 | `en-yo` | English → Yoruba |
 | `yo-en` | Yoruba → English |
+
+## pra-mt languages
+
+`pra-mt` covers 42 languages and translates between any two of them, for
+example `"hau-yor"`, with no English in between. Pass `model="pra-mt"` to use it.
+
+The list below is a snapshot from December 2026. For the current one, ask the
+API:
+
+```python
+[(language.code, language.name) for language in khaya.languages("translation", model="pra-mt")]
+```
+
+| Code | Language |
+|------|----------|
+| `atw` | Akuapem Twi |
+| `arb` | Arabic |
+| `bwu` | Buli |
+| `cmn` | Chinese |
+| `dga` | Dagaare |
+| `dag` | Dagbani |
+| `ada` | Dangme |
+| `eng` | English |
+| `ewe` | Ewe |
+| `fat` | Fante |
+| `fra` | French |
+| `gaa` | Ga |
+| `deu` | German |
+| `gpe` | Ghanaian Pidgin |
+| `gjn` | Gonja |
+| `gur` | Gurune |
+| `hau` | Hausa |
+| `ibo` | Igbo |
+| `xsm` | Kasem |
+| `kik` | Kikuyu |
+| `mer` | Kimeru |
+| `kin` | Kinyarwanda |
+| `lxn` | Konkomba (Likoonli) |
+| `xon` | Konkomba (Likpakpaanl) |
+| `kri` | Krio |
+| `kus` | Kusaal |
+| `lin` | Lingala |
+| `luo` | Luo |
+| `maw` | Mampruli |
+| `men` | Mende |
+| `pcm` | Nigerian Pidgin |
+| `nzi` | Nzema |
+| `por` | Portuguese |
+| `rus` | Russian |
+| `sna` | Shona |
+| `spa` | Spanish |
+| `swa` | Swahili |
+| `tem` | Temne |
+| `twi` | Twi |
+| `wlx` | Wali |
+| `wol` | Wolof |
+| `yor` | Yoruba |
 
 ## ASR languages
 
@@ -95,6 +154,12 @@ pivot.
 | `wlx` | Wali |
 | `wol` | Wolof |
 | `yor` | Yoruba |
+| `lin` | Lingala † |
+| `lug` | Luganda † |
+| `ful` | Fula † |
+| `kpo` | Kposo † |
+
+† Added by version 2 of `birim-asr`.
 
 ## TTS languages
 
@@ -133,14 +198,21 @@ pivot.
 | `wol` | Wolof |
 | `yor` | Yoruba |
 
+`volta-tts` adds Buli (`bwu`), Kinyarwanda (`kin`) and Lingala (`lin`). Pass
+`model="volta-tts"` to use them.
+
 ## TTS speakers
 
-All languages share one multilingual speaker pool. Unlike language codes, this
-set **is** validated by the SDK — the API silently falls back to its default
-voice rather than erroring on a typo.
+The voices of the default model, `multi`, shared by every language. Like
+language codes, voices are not checked by the SDK: the API rejects an unknown
+one with `INVALID_SPEAKER`.
 
 | Speaker | Description |
 |---------|-------------|
 | `male_low` | Male, lower pitch |
 | `male_high` | Male, higher pitch |
 | `female` | Female |
+
+On `volta-tts`, voices depend on the language: Twi has `female`,
+`female_high`, `male_low` and `male_high`; Meru has `female`, `male_low` and
+`male_high`. List them with `khaya.speakers(language, model="volta-tts")`.

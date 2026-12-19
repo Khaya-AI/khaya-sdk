@@ -26,6 +26,9 @@ from .exceptions import (
 )
 from .khaya_client import KhayaClient
 from .models import (
+    CustomTerms,
+    Language,
+    ModelCatalogue,
     SegmentTiming,
     SynthesisResult,
     Timings,
@@ -34,6 +37,7 @@ from .models import (
     Usage,
     WordTiming,
 )
+from .streams import AsyncSynthesisStream, SynthesisStream
 
 __version__ = version("khaya")
 
@@ -51,6 +55,12 @@ __all__ = [
     "Timings",
     "WordTiming",
     "SegmentTiming",
+    "SynthesisStream",
+    "AsyncSynthesisStream",
+    "ModelCatalogue",
+    "Language",
+    # Request options
+    "CustomTerms",
     # Exceptions
     "APIError",
     "APIConnectionError",
