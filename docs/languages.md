@@ -31,33 +31,34 @@ Note that ASR and TTS use different codes for some languages: Konkomba
 ## Translation pairs
 
 The default translation models. Format: `"<source>-<target>"`. All pairs are
-bidirectional with English as the pivot. The `pra-mt` model
+bidirectional with English as the pivot. The older two-letter forms (`en-tw`)
+still work, but the API flags them as deprecated. The `pra-mt` model
 ([below](#pra-mt-languages)) pairs any two of its languages.
 
 | Pair | Direction |
 |------|-----------|
-| `dag-en` | Dagbani → English |
-| `en-dag` | English → Dagbani |
-| `ee-en` | Ewe → English |
-| `en-ee` | English → Ewe |
-| `en-fat` | English → Fante |
-| `fat-en` | Fante → English |
-| `en-gaa` | English → Ga |
-| `gaa-en` | Ga → English |
-| `en-gur` | English → Gurune |
-| `gur-en` | Gurune → English |
-| `en-ki` | English → Kikuyu |
-| `ki-en` | Kikuyu → English |
-| `en-mer` | English → Kimeru |
-| `mer-en` | Kimeru → English |
-| `en-kus` | English → Kusaal |
-| `kus-en` | Kusaal → English |
-| `en-luo` | English → Luo |
-| `luo-en` | Luo → English |
-| `en-tw` | English → Twi |
-| `tw-en` | Twi → English |
-| `en-yo` | English → Yoruba |
-| `yo-en` | Yoruba → English |
+| `eng-dag` | English → Dagbani |
+| `dag-eng` | Dagbani → English |
+| `eng-ewe` | English → Ewe |
+| `ewe-eng` | Ewe → English |
+| `eng-fat` | English → Fante |
+| `fat-eng` | Fante → English |
+| `eng-gaa` | English → Ga |
+| `gaa-eng` | Ga → English |
+| `eng-gur` | English → Gurune |
+| `gur-eng` | Gurune → English |
+| `eng-kik` | English → Kikuyu |
+| `kik-eng` | Kikuyu → English |
+| `eng-mer` | English → Kimeru |
+| `mer-eng` | Kimeru → English |
+| `eng-kus` | English → Kusaal |
+| `kus-eng` | Kusaal → English |
+| `eng-luo` | English → Luo |
+| `luo-eng` | Luo → English |
+| `eng-twi` | English → Twi |
+| `twi-eng` | Twi → English |
+| `eng-yor` | English → Yoruba |
+| `yor-eng` | Yoruba → English |
 
 ## pra-mt languages
 
