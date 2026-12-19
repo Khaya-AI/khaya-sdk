@@ -6,9 +6,10 @@ schedule by .github/workflows/smoke.yml.
 Loose about content (model output drifts), strict about shape — the types,
 attributes, and exceptions the SDK promises.
 
-Tests marked ``new_services`` need the new gateway and models. Against an
-environment without them they skip, except on a staging base URL, where they
-fail. Staging can take about two minutes to wake: set ``KHAYA_TIMEOUT=180``.
+Tests marked ``new_services`` cover the new models (pra-mt, birim-asr@2,
+volta-tts). Production and staging both have them, so an environment that does
+not confirm model selection fails the run. Staging can take about two minutes
+to wake: set ``KHAYA_TIMEOUT=180``.
 """
 
 import os
@@ -21,7 +22,6 @@ import pytest
 from khaya import CustomTerms, KhayaClient
 from khaya.config import Settings
 from khaya.constants import (
-    NEW_SERVICE_ASR_LANGUAGES,
     SUPPORTED_ASR_LANGUAGES,
     SUPPORTED_TTS_LANGUAGES,
     SUPPORTED_TTS_SPEAKERS,
@@ -65,22 +65,21 @@ def _warm_up(client: KhayaClient) -> None:
     client.translate("Good morning", "eng-twi", timeout=_WARM_UP_TIMEOUT)
 
 
+# Added to ASR by birim-asr version 2.
+NEW_ASR_LANGUAGES = frozenset({"lin", "lug", "ful", "kpo"})
+
+
 @pytest.fixture(scope="session")
 def new_services(integration_client):
-    """Skip unless the environment has the new gateway and models.
+    """The client, once the environment confirms model selection.
 
     The gateway confirms a requested model in X-Model; an older one drops the
-    option silently. On staging, which has them, a missing X-Model fails.
+    option silently, which would make every test below pass for the wrong
+    reason. So a missing X-Model fails the run rather than skipping it.
     """
-    try:
-        model = integration_client.translate("Hello", "eng-twi", model="pra-mt").model
-    except BadRequestError:
-        model = None
+    model = integration_client.translate("Hello", "eng-twi", model="pra-mt").model
     if model is None:
-        message = "this environment does not confirm model selection (no X-Model)"
-        if "staging" in integration_client.config.base_url:
-            pytest.fail(f"Staging should have the new services, but {message}")
-        pytest.skip(f"Needs the new Khaya services: {message}")
+        pytest.fail("The API did not confirm model='pra-mt' (no X-Model): no new models here")
     return integration_client
 
 
@@ -153,21 +152,7 @@ def test_iso_language_code_produces_no_warning(integration_client):
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize(
-    "granularity",
-    [
-        "word",
-        pytest.param(
-            "segment",
-            # Fixed in the new ASR service (birim-asr@2), not yet on production.
-            # Remove the marker once production has it.
-            marks=pytest.mark.xfail(
-                reason="API bug since 2026-10-28: segment timings come back with start == end == 0.0",
-                strict=False,
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize("granularity", ["word", "segment"])
 def test_timestamps_return_alignment_data(integration_client, granularity):
     result = integration_client.transcribe(str(AUDIO_FIXTURE), "twi", timestamps=granularity)
     assert result.timings is not None
@@ -273,9 +258,7 @@ def _catalogue(client, path):
 @pytest.mark.integration
 def test_asr_language_list_matches_the_live_catalogue(integration_client):
     live = {entry["code"] for entry in _catalogue(integration_client, "/asr/v1/languages")}
-    # The new ASR service adds four languages that older environments lack.
-    assert live <= SUPPORTED_ASR_LANGUAGES
-    assert SUPPORTED_ASR_LANGUAGES - live <= NEW_SERVICE_ASR_LANGUAGES
+    assert SUPPORTED_ASR_LANGUAGES == live
 
 
 @pytest.mark.integration
@@ -384,7 +367,7 @@ class TestNewAsr:
                 str(AUDIO_FIXTURE), "twi", key_terms=[f"t{i}" for i in range(101)]
             )
 
-    @pytest.mark.parametrize("language", sorted(NEW_SERVICE_ASR_LANGUAGES))
+    @pytest.mark.parametrize("language", sorted(NEW_ASR_LANGUAGES))
     def test_new_languages_are_accepted(self, new_services, language):
         # Twi audio, so this checks the code is accepted, not the quality.
         assert isinstance(new_services.transcribe(str(AUDIO_FIXTURE), language).text, str)
@@ -475,7 +458,7 @@ class TestDiscovery:
 
     def test_new_asr_languages_are_listed(self, new_services):
         codes = {language.code for language in new_services.languages("asr")}
-        assert NEW_SERVICE_ASR_LANGUAGES <= codes
+        assert NEW_ASR_LANGUAGES <= codes
 
     def test_volta_tts_voices(self, new_services):
         assert "female_high" in new_services.speakers("twi", model="volta-tts")

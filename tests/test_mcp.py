@@ -286,8 +286,10 @@ async def test_descriptions_set_expectations(server):
     assert "list_speakers" in tools["synthesize"]
 
 
-async def test_instructions_mention_availability(server):
-    assert "not on production yet" in (server.instructions or "")
+async def test_instructions_explain_opting_in(server):
+    instructions = " ".join((server.instructions or "").split())
+    assert "opt-in" in instructions
+    assert "list_models" in instructions
 
 
 # ---------------------------------------------------------------------------
