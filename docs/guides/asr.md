@@ -96,10 +96,6 @@ result = khaya.transcribe(
 # with them:         "Kasapreko ne Fine Milk wɔ Melcom"
 ```
 
-!!! warning "Needs the new Khaya services"
-    Key terms and the new ASR languages are not on production yet. Until they
-    are, the API may ignore them without an error.
-
 - **Best effort.** Terms are hints, not guarantees, and nothing tells you when
   one was not used.
 - **Order matters.** Only about 25 terms fit the model's prompt, so put the

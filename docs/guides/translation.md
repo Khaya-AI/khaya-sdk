@@ -40,11 +40,6 @@ result = khaya.translate("The nurse gave him medicine.", "eng-twi", model="pra-m
 print(result.model)  # "pra-mt@1"
 ```
 
-!!! warning "Needs the new Khaya services"
-    `pra-mt`, direct pairs and custom terms are not on production yet. Until
-    they are, the API may ignore these options without an error. See
-    [Choosing a Model](models.md#checking-an-environment).
-
 Without `model` the API uses the older per-pair models. See
 [Choosing a Model](models.md) for listing models and checking which one
 answered.

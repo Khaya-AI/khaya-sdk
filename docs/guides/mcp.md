@@ -104,10 +104,6 @@ The tools take a `model`, and the options that need one: `phrases`,
 `volta-tts`). The tool descriptions tell the assistant that custom terms and
 key terms are best effort.
 
-!!! warning "Needs the new Khaya services"
-    The newer models are not on production yet. Until they are, the API may
-    ignore `model` and its options; the tool result then shows `"model": null`.
-
 ## Example prompts
 
 > Translate "Good morning, how are you?" into Twi.

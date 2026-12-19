@@ -90,11 +90,6 @@ with KhayaClient(os.environ["KHAYA_API_KEY"]) as khaya:
     khaya.synthesize("Akwaaba", "twi", "female_high", model="volta-tts", audio_format="mp3")
 ```
 
-!!! warning "Needs the new Khaya services"
-    The newer models are not on production yet. Until they are, the API may
-    ignore `model` and its options without an error. See
-    [Choosing a Model](guides/models.md).
-
 ## Using the context manager
 
 The `with` statement ensures HTTP connections are closed properly. It is the recommended usage pattern:

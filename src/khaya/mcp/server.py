@@ -35,15 +35,10 @@ Language codes are ISO 639-3 (three letters): twi, ewe, gaa, yor, hau, swa.
 Older two-letter codes (tw, ee, yo) still work but are deprecated. Call
 list_languages when unsure — do not guess.
 
-Each service has newer models (pra-mt, birim-asr, volta-tts) that add
-features. Call list_models to see what the API offers. The newer models are
-not on production yet: where they are missing, the API may ignore the model
-and its options, and the result's "model" is null."""
-
-_NEW_SERVICES = (
-    "The newer models are not on production yet: if the result's model is "
-    "null, the API did not confirm the model and may have ignored its options."
-)
+Translation and text-to-speech have newer models (pra-mt, volta-tts) that
+add features. They are opt-in: pass model to use one. Call list_models to see
+what the API offers. If a result's "model" is null after you passed one, the
+API did not confirm it and may have ignored the model's options."""
 
 _CATALOGUES: dict[str, frozenset[str]] = {
     "translation": SUPPORTED_LANGUAGE_PAIRS,

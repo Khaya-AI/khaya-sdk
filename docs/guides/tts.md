@@ -43,13 +43,6 @@ result = khaya.synthesize("Akwaaba. Wo ho te sɛn?", "twi", model="volta-tts")
 print(result.model)  # "volta-tts@1"
 ```
 
-!!! warning "Needs the new Khaya services"
-    `volta-tts`, `female_high`, tone marks, MP3, OGG and streaming are not on
-    production yet. Until they are, the API may ignore these options without an
-    error and return WAV from the default model. The SDK logs a warning when it
-    cannot confirm the model or format; see
-    [Choosing a Model](models.md#checking-an-environment).
-
 ## Voices
 
 Pass `speaker` to choose a voice. Voices depend on the model and the language:

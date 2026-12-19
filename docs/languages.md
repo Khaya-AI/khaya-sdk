@@ -62,8 +62,7 @@ bidirectional with English as the pivot. The `pra-mt` model
 ## pra-mt languages
 
 `pra-mt` covers 42 languages and translates between any two of them, for
-example `"hau-yor"`, with no English in between. It needs the new translation
-service, which is not on production yet.
+example `"hau-yor"`, with no English in between. Pass `model="pra-mt"` to use it.
 
 The list below is a snapshot from December 2026. For the current one, ask the
 API:
@@ -160,7 +159,7 @@ API:
 | `ful` | Fula † |
 | `kpo` | Kposo † |
 
-† Added by `birim-asr`; needs the new ASR service, which is not on production yet.
+† Added by version 2 of `birim-asr`.
 
 ## TTS languages
 
@@ -199,8 +198,8 @@ API:
 | `wol` | Wolof |
 | `yor` | Yoruba |
 
-`volta-tts` adds Buli (`bwu`), Kinyarwanda (`kin`) and Lingala (`lin`); it
-needs the new TTS service, which is not on production yet.
+`volta-tts` adds Buli (`bwu`), Kinyarwanda (`kin`) and Lingala (`lin`). Pass
+`model="volta-tts"` to use them.
 
 ## TTS speakers
 

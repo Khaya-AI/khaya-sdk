@@ -105,11 +105,9 @@ with KhayaClient(os.environ["KHAYA_API_KEY"]) as khaya:
     khaya.speakers("twi", model="volta-tts")
 ```
 
-> **Not on production yet.** The newer models and their options need new Khaya
-> services that are not on production yet. Until then the API may ignore them
-> without an error; `result.model` is `None` when the model was not confirmed.
-> Custom terms and key terms are best effort. See
-> [Choosing a Model](https://khaya-sdk.readthedocs.io/en/latest/guides/models/).
+Custom terms and key terms are best effort: the model may ignore them. Each
+result's `model` says which model answered. See
+[Choosing a Model](https://khaya-sdk.readthedocs.io/en/latest/guides/models/).
 
 ## Async Usage
 

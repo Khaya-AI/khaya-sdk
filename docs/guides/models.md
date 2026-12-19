@@ -5,15 +5,10 @@ Translation and text-to-speech each have a newer model you can opt into:
 and tone marks. Speech recognition has one model, `birim-asr`, whose newer
 version adds key terms and more languages without you choosing anything.
 
-!!! warning "Needs the new Khaya services"
-    The newer models are not on production yet. Until they are, the API may
-    ignore `model` and the options that depend on it without an error. See
-    [checking an environment](#checking-an-environment).
-
 | Service | Default | Newer model | What it adds |
 |---------|---------|-------------|--------------|
 | Translation | per-pair models (12 languages, each paired with English) | `pra-mt` | 42 languages, any two paired directly, [custom terms](translation.md#custom-terms) |
-| Speech recognition | `birim-asr` | none: version 2 of `birim-asr` is the default where the new service runs | [Key terms](asr.md#key-terms), Lingala, Luganda, Fula and Kposo |
+| Speech recognition | `birim-asr` | none: its newer version is the default | [Key terms](asr.md#key-terms), Lingala, Luganda, Fula and Kposo |
 | Text-to-speech | `multi` (16 kHz) | `volta-tts` (24 kHz) | A fourth Twi voice, [tone marks](tts.md#tone-marks), more languages, numbers read aloud |
 
 The newer models are **opt-in**: you get one only by passing `model`. The SDK
@@ -80,9 +75,10 @@ print(result.model)  # "pra-mt@1"
 `model` is `None` when the response does not say. Translation and TTS name the
 model only when you asked for one; ASR always names it.
 
-## Checking an environment
+## When a model is not confirmed
 
-An environment without the new services drops `model` and answers with its
+An API deployment that does not support choosing a model (an older one, or a
+proxy in between that strips fields) drops `model` and answers with its
 default, still with HTTP 200. The SDK notices: when you pass `model` and the
 response does not confirm it, `result.model` is `None` and the `khaya` logger
 warns:

@@ -76,16 +76,13 @@ SUPPORTED_ASR_LANGUAGES: frozenset[str] = frozenset(
         "wlx",  # Wali (was wal)
         "wol",  # Wolof (was wo)
         "yor",  # Yoruba
-        # Added by birim-asr@2. Not on production yet.
+        # Added by birim-asr version 2.
         "lin",  # Lingala
         "lug",  # Luganda
         "ful",  # Fula
         "kpo",  # Kposo
     }
 )
-
-# ASR languages that only the new ASR service accepts, until production has it.
-NEW_SERVICE_ASR_LANGUAGES: frozenset[str] = frozenset({"lin", "lug", "ful", "kpo"})
 
 # TTS languages, from /tts/v2/languages (/tts/v1/languages returns the same).
 # Some codes differ from ASR: Konkomba is lxn/xon here, xon_* for ASR.
