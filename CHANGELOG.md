@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0](https://github.com/Khaya-AI/khaya-sdk/compare/v0.4.0...v0.5.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* let the API validate TTS voices
+* an unknown speaker now raises BadRequestError from the API (INVALID_SPEAKER in detail_codes) instead of TTSGenerationError. Both subclass APIError.
+
+### Features
+
+* accept bytes and file objects in transcribe ([#83](https://github.com/Khaya-AI/khaya-sdk/issues/83)) ([fc5bd23](https://github.com/Khaya-AI/khaya-sdk/commit/fc5bd23c01d0109c0e0aa879883e08ae47283ab1))
+* add custom terms to translate and key terms to transcribe ([bac4edc](https://github.com/Khaya-AI/khaya-sdk/commit/bac4edc7a29204b30149b493819e8f52766ef7e5))
+* add error classes by cause, per-call timeouts and looser config ([#82](https://github.com/Khaya-AI/khaya-sdk/issues/82)) ([963ff0a](https://github.com/Khaya-AI/khaya-sdk/commit/963ff0a1544616960bc30fd0fca297578dc43e80))
+* add model selection to translate, transcribe and synthesize ([bac4edc](https://github.com/Khaya-AI/khaya-sdk/commit/bac4edc7a29204b30149b493819e8f52766ef7e5))
+* add model, language and speaker discovery ([bac4edc](https://github.com/Khaya-AI/khaya-sdk/commit/bac4edc7a29204b30149b493819e8f52766ef7e5))
+* add TTS tone marks, MP3 and OGG output ([bac4edc](https://github.com/Khaya-AI/khaya-sdk/commit/bac4edc7a29204b30149b493819e8f52766ef7e5))
+* expose the new models in the MCP tools ([bac4edc](https://github.com/Khaya-AI/khaya-sdk/commit/bac4edc7a29204b30149b493819e8f52766ef7e5))
+* let the API validate TTS voices ([bac4edc](https://github.com/Khaya-AI/khaya-sdk/commit/bac4edc7a29204b30149b493819e8f52766ef7e5))
+* report the answering model on results ([bac4edc](https://github.com/Khaya-AI/khaya-sdk/commit/bac4edc7a29204b30149b493819e8f52766ef7e5))
+* stream synthesized speech ([bac4edc](https://github.com/Khaya-AI/khaya-sdk/commit/bac4edc7a29204b30149b493819e8f52766ef7e5))
+
+
+### Bug Fixes
+
+* parse list-form 422 bodies and retry timed-out GETs ([bac4edc](https://github.com/Khaya-AI/khaya-sdk/commit/bac4edc7a29204b30149b493819e8f52766ef7e5))
+* stop retrying timed-out requests and harden client lifecycle ([#81](https://github.com/Khaya-AI/khaya-sdk/issues/81)) ([e484c5d](https://github.com/Khaya-AI/khaya-sdk/commit/e484c5d47050b7b956ac0420af2a419f38e2bec0))
+
+
+### Documentation
+
+* document the new models and their features ([bac4edc](https://github.com/Khaya-AI/khaya-sdk/commit/bac4edc7a29204b30149b493819e8f52766ef7e5))
+
 ## [0.4.0](https://github.com/Khaya-AI/khaya-sdk/compare/v0.3.0...v0.4.0) (2026-11-21)
 
 Moves the SDK to the new Khaya platform. This is a breaking release (0.4.0):
