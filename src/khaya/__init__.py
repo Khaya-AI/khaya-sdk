@@ -8,11 +8,16 @@ from .constants import (
     SUPPORTED_TTS_SPEAKERS,
 )
 from .exceptions import (
+    APIConnectionError,
     APIError,
+    APITimeoutError,
     ASRTranscriptionError,
     AuthenticationError,
+    BadRequestError,
     InsufficientCreditsError,
+    NotFoundError,
     PayloadTooLargeError,
+    PermissionDeniedError,
     RateLimitError,
     ServerError,
     TranslationError,
@@ -21,6 +26,9 @@ from .exceptions import (
 )
 from .khaya_client import KhayaClient
 from .models import (
+    CustomTerms,
+    Language,
+    ModelCatalogue,
     SegmentTiming,
     SynthesisResult,
     Timings,
@@ -29,6 +37,7 @@ from .models import (
     Usage,
     WordTiming,
 )
+from .streams import AsyncSynthesisStream, SynthesisStream
 
 __version__ = version("khaya")
 
@@ -46,9 +55,20 @@ __all__ = [
     "Timings",
     "WordTiming",
     "SegmentTiming",
+    "SynthesisStream",
+    "AsyncSynthesisStream",
+    "ModelCatalogue",
+    "Language",
+    # Request options
+    "CustomTerms",
     # Exceptions
     "APIError",
+    "APIConnectionError",
+    "APITimeoutError",
     "AuthenticationError",
+    "BadRequestError",
+    "PermissionDeniedError",
+    "NotFoundError",
     "InsufficientCreditsError",
     "PayloadTooLargeError",
     "UnsupportedMediaTypeError",

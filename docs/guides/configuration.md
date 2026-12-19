@@ -7,8 +7,8 @@
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `api_key` | `None` | Your Khaya API key |
-| `base_url` | `https://api.khaya.ai` | API base URL |
-| `timeout` | `30` | Request timeout in seconds |
+| `base_url` | `https://api.khaya.ai` | API base URL. HTTPS, or `http://localhost` for a local mock |
+| `timeout` | `30` | Default request timeout in seconds; fractions allowed |
 | `retry_attempts` | `3` | Number of attempts on transient failures |
 
 ## Environment variables
@@ -63,6 +63,31 @@ with KhayaClient(api_key="your-key", config=config) as khaya:
 
 When `config` is provided, the `api_key` argument to `KhayaClient` is ignored — the key from `Settings` is used.
 
+## Timeout for one call
+
+Every method takes a keyword-only `timeout` in seconds that overrides
+`Settings.timeout` for that call. Long audio and long text need more than a
+short translation:
+
+```python
+khaya.transcribe("interview.wav", "twi", timeout=120)
+khaya.synthesize(long_text, "twi", timeout=90)
+```
+
+For a stream, `timeout` bounds the wait for the first chunk and between
+chunks, not the whole stream.
+
+## Slow first calls
+
+A Khaya environment that has been idle can take up to about two minutes to
+answer its first call while the model wakes. The default 30-second timeout is
+too short for that, and a timed-out request is not retried (it may still be
+billed). If you call an environment that sleeps when idle, raise the timeout:
+
+```bash
+export KHAYA_TIMEOUT=180
+```
+
 ## API version
 
 The Khaya platform publishes one API version, `v1`, for translation, ASR and
@@ -84,7 +109,10 @@ The SDK retries automatically on:
 
 - `429 Too Many Requests` (honoring `Retry-After` header if present)
 - `500`, `502`, `503`, `504` server errors
-- Network/transport errors (connection refused, DNS failure, etc.)
+- Network errors where nothing reached the API (connection refused, DNS failure, connect timeout)
+
+A request that times out after it was sent is **not** retried: the API may
+still have processed and billed it. Raise `timeout` for long audio or text.
 
 Other 4xx errors are never retried — including **401 Unauthorized**, **402 Insufficient credits**, **413 Payload too large** and **415 Unsupported media type**.
 

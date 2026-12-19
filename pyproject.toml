@@ -78,12 +78,30 @@ addopts = "--cov=src/khaya --cov-report=term-missing --cov-fail-under=80"
 asyncio_mode = "auto"
 markers = [
     "integration: marks tests that require a real API key (deselect with -m 'not integration')",
+    "new_services: integration tests that need the new Khaya gateway and models",
 ]
 
 [tool.mypy]
 files = ["src", "tests"]
 strict = false
 ignore_missing_imports = true
+warn_redundant_casts = true
+
+# The package itself is checked as strictly as `mypy --strict`; tests are not.
+[[tool.mypy.overrides]]
+module = ["khaya", "khaya.*"]
+disallow_any_generics = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+warn_unused_ignores = true
+warn_return_any = true
+no_implicit_reexport = true
+strict_equality = true
+extra_checks = true
 
 [tool.ruff]
 line-length = 100

@@ -7,6 +7,10 @@ Every method on `KhayaClient` has an async counterpart prefixed with `a`:
 | `translate()` | `atranslate()` |
 | `transcribe()` | `atranscribe()` |
 | `synthesize()` | `asynthesize()` |
+| `synthesize_stream()` | `asynthesize_stream()` |
+| `models()` | `amodels()` |
+| `languages()` | `alanguages()` |
+| `speakers()` | `aspeakers()` |
 
 ## Basic example
 
@@ -23,7 +27,11 @@ async def main():
 asyncio.run(main())
 ```
 
-Use `async with` to ensure the underlying HTTP client is closed when done.
+Use `async with` to ensure the underlying HTTP client is closed when done. A
+plain `with` cannot close the async connection and logs a warning if one is open.
+
+One client can be reused across separate `asyncio.run()` calls; it opens a
+fresh connection for each event loop.
 
 ## Running requests concurrently
 
@@ -53,6 +61,20 @@ async def process(api_key: str, text: str, audio_path: str):
         )
     return translation.text, transcript.text
 ```
+
+## Streaming
+
+`asynthesize_stream()` is not awaited: open it with `async with`, which sends
+the request, then read it with `async for`.
+
+```python
+async with khaya.asynthesize_stream(text, "twi", model="volta-tts") as stream:
+    async for chunk in stream:
+        await player.feed(chunk)
+```
+
+Cancelling the task, or leaving the block early, closes the connection. See
+[Streaming](tts.md#streaming).
 
 ## Error handling
 

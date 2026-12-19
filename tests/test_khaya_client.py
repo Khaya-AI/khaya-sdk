@@ -14,11 +14,16 @@ import pytest
 from khaya import KhayaClient
 from khaya.config import Settings
 from khaya.exceptions import (
+    APIConnectionError,
     APIError,
+    APITimeoutError,
     ASRTranscriptionError,
     AuthenticationError,
+    BadRequestError,
     InsufficientCreditsError,
+    NotFoundError,
     PayloadTooLargeError,
+    PermissionDeniedError,
     RateLimitError,
     ServerError,
     TranslationError,
@@ -114,10 +119,14 @@ class TestTranslate:
         )
         assert (await make_client().atranslate("Good morning", "eng-twi")).text == "Maakye"
 
-    def test_request_body_uses_the_in_lang_format(self, respx_mock):
+    def test_request_body_uses_the_text_and_language_fields(self, respx_mock):
         route = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
         make_client().translate("Hello", "eng-twi")
-        assert json.loads(route.calls.last.request.content) == {"in": "Hello", "lang": "eng-twi"}
+        assert json.loads(route.calls.last.request.content) == {
+            "text": "Hello",
+            "source_language": "eng",
+            "target_language": "twi",
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -419,19 +428,32 @@ class TestSynthesize:
         make_client().synthesize("Hello", "twi")
         assert "speaker_id" not in json.loads(route.calls.last.request.content)
 
-    @pytest.mark.parametrize("speaker", ["male_low", "male_high", "female"])
-    def test_every_supported_speaker_is_accepted(self, respx_mock, speaker):
+    @pytest.mark.parametrize("speaker", ["male_low", "male_high", "female", "female_high"])
+    def test_every_speaker_reaches_the_api(self, respx_mock, speaker):
         respx_mock.post(TTS_URL).mock(
             return_value=httpx.Response(200, content=WAV_BYTES, headers=AUDIO_HEADERS)
         )
         assert make_client().synthesize("Hello", "twi", speaker=speaker).audio == WAV_BYTES
 
-    def test_unknown_speaker_raises_before_any_request(self, respx_mock):
-        route = respx_mock.post(TTS_URL)
-        with pytest.raises(TTSGenerationError, match="Unknown speaker"):
+    def test_unknown_speaker_is_left_to_the_api(self, respx_mock):
+        body = {
+            "detail": {
+                "error": "VALIDATION_FAILED",
+                "message": "The request payload contains invalid parameters.",
+                "details": [
+                    {
+                        "code": "INVALID_SPEAKER",
+                        "message": "Unknown speaker 'robot'. Valid: female, male_high, male_low",
+                        "target": "speaker_id",
+                    }
+                ],
+            }
+        }
+        route = respx_mock.post(TTS_URL).mock(return_value=httpx.Response(400, json=body))
+        with pytest.raises(BadRequestError) as exc:
             make_client().synthesize("Hello", "twi", speaker="robot")
-        # Must not burn a request.
-        assert route.call_count == 0
+        assert json.loads(route.calls.last.request.content)["speaker_id"] == "robot"
+        assert exc.value.detail_codes == ["INVALID_SPEAKER"]
 
     def test_non_audio_200_raises_rather_than_returning_html(self, respx_mock):
         respx_mock.post(TTS_URL).mock(
@@ -715,6 +737,49 @@ class TestTransportErrorRetry:
         with pytest.raises(APIError, match="Transport error"):
             await client.atranslate("Hello", "en-tw")
 
+    @pytest.mark.parametrize("timeout", [httpx.ReadTimeout, httpx.WriteTimeout])
+    def test_sync_timeout_after_sending_is_not_retried(self, respx_mock, timeout):
+        # Every endpoint is a metered POST: the server may have processed it.
+        config = Settings(api_key="test-api-key", retry_attempts=3)
+        client = KhayaClient(config=config)
+
+        route = respx_mock.post(TTS_URL).mock(side_effect=timeout("timed out"))
+        with pytest.raises(APIError, match="timed out after 30s and was not retried") as exc:
+            client.synthesize("Maakye", "twi")
+        assert route.call_count == 1
+        assert exc.value.status_code == 0
+
+    @pytest.mark.parametrize("timeout", [httpx.ReadTimeout, httpx.WriteTimeout])
+    async def test_async_timeout_after_sending_is_not_retried(self, respx_mock, timeout):
+        config = Settings(api_key="test-api-key", retry_attempts=3)
+        client = KhayaClient(config=config)
+
+        route = respx_mock.post(TTS_URL).mock(side_effect=timeout("timed out"))
+        with pytest.raises(APIError, match="timed out after 30s and was not retried"):
+            await client.asynthesize("Maakye", "twi")
+        assert route.call_count == 1
+
+    def test_timeout_message_reports_a_per_request_timeout(self, respx_mock):
+        respx_mock.post(TTS_URL).mock(side_effect=httpx.ReadTimeout("timed out"))
+        with pytest.raises(APIError, match="timed out after 2s"):
+            make_client().http_client.request("POST", TTS_URL, json={}, timeout=2)
+
+    async def test_async_timeout_message_reports_a_per_request_timeout(self, respx_mock):
+        respx_mock.post(TTS_URL).mock(side_effect=httpx.ReadTimeout("timed out"))
+        with pytest.raises(APIError, match="timed out after 2s"):
+            await make_client().http_client.arequest("POST", TTS_URL, json={}, timeout=2)
+
+    def test_connect_timeout_is_still_retried(self, respx_mock, monkeypatch):
+        # Nothing reached the server, so a retry cannot bill twice.
+        monkeypatch.setattr("time.sleep", lambda _: None)
+        config = Settings(api_key="test-api-key", retry_attempts=3)
+        client = KhayaClient(config=config)
+
+        route = respx_mock.post(TRANSLATE_URL).mock(side_effect=httpx.ConnectTimeout("slow"))
+        with pytest.raises(APIError, match="Transport error"):
+            client.translate("Hello", "en-tw")
+        assert route.call_count == 3
+
 
 # ---------------------------------------------------------------------------
 # BaseApi context manager
@@ -761,7 +826,7 @@ class TestClientLifecycle:
         with KhayaClient("test-api-key") as client:
             client.translate("Hello", "en-tw")
         api = client.http_client
-        assert api._sync_client is not None and api._sync_client.is_closed
+        assert api._sync_client is None
         assert api._async_client is None  # never created, so nothing leaked
 
     async def test_async_close_also_closes_the_sync_client(self, respx_mock):
@@ -769,9 +834,68 @@ class TestClientLifecycle:
         client = make_client()
         client.translate("Hello", "en-tw")  # creates the sync client
         await client.atranslate("Hello", "en-tw")  # creates the async client
+        api = client.http_client
+        sync_client, async_client = api._sync_client, api._async_client
+        await api.aclose()
+        assert sync_client.is_closed
+        assert async_client.is_closed
+
+    def test_sync_client_is_usable_again_after_close(self, respx_mock):
+        respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="Ɛte sɛn?"))
+        client = make_client()
+        with client:
+            client.translate("Hello", "en-tw")
+        assert client.translate("Hello", "en-tw").text == "Ɛte sɛn?"
+
+    async def test_async_client_is_usable_again_after_aclose(self, respx_mock):
+        respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="Ɛte sɛn?"))
+        client = make_client()
+        async with client:
+            await client.atranslate("Hello", "en-tw")
+        assert (await client.atranslate("Hello", "en-tw")).text == "Ɛte sɛn?"
+
+    def test_one_client_works_across_event_loops(self, respx_mock):
+        # Each asyncio.run() is a new loop; a client bound to the first one
+        # failed on the second with "Event loop is closed".
+        respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="Ɛte sɛn?"))
+        client = make_client()
+        api = client.http_client
+        asyncio.run(client.atranslate("Hello", "en-tw"))
+        first = api._async_client
+        assert asyncio.run(client.atranslate("Hello", "en-tw")).text == "Ɛte sɛn?"
+        assert api._async_client is not first
+
+    async def test_sync_close_warns_about_an_open_async_client(self, respx_mock, caplog):
+        respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="Ɛte sɛn?"))
+        client = make_client()
+        with client:
+            await client.atranslate("Hello", "en-tw")
+        assert "cannot close the async HTTP client" in caplog.text
         await client.http_client.aclose()
-        assert client.http_client._sync_client.is_closed
-        assert client.http_client._async_client.is_closed
+
+    def test_sync_close_is_quiet_once_the_async_loop_is_gone(self, respx_mock, caplog):
+        respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="Ɛte sɛn?"))
+        client = make_client()
+        asyncio.run(client.atranslate("Hello", "en-tw"))
+        client.http_client.close()
+        assert caplog.text == ""
+
+
+# ---------------------------------------------------------------------------
+# Request headers
+# ---------------------------------------------------------------------------
+
+
+class TestUserAgent:
+    def test_requests_identify_the_sdk_and_its_version(self, respx_mock):
+        from khaya import __version__
+
+        route = respx_mock.post(TRANSLATE_URL).mock(
+            return_value=httpx.Response(200, json="Ɛte sɛn?")
+        )
+        make_client().translate("Hello", "en-tw")
+        user_agent = route.calls.last.request.headers["User-Agent"]
+        assert user_agent.startswith(f"khaya-python/{__version__} python/")
 
 
 # ---------------------------------------------------------------------------
@@ -1216,3 +1340,208 @@ class TestPlatformErrorEnvelope:
         )
         assert make_client(retry_attempts=2).translate("Hello", "en-tw").text == "Maakye"
         assert route.call_count == 2
+
+
+# ---------------------------------------------------------------------------
+# Error classes by cause
+# ---------------------------------------------------------------------------
+
+
+class TestErrorClasses:
+    @pytest.mark.parametrize(
+        ("status", "expected"),
+        [
+            (400, BadRequestError),
+            (422, BadRequestError),
+            (403, PermissionDeniedError),
+            (404, NotFoundError),
+        ],
+    )
+    def test_status_maps_to_its_own_class(self, respx_mock, status, expected):
+        respx_mock.post(TRANSLATE_URL).mock(
+            return_value=httpx.Response(status, json={"detail": {"error": "X", "message": "no"}})
+        )
+        with pytest.raises(expected) as exc:
+            make_client().translate("Hello", "en-tw")
+        assert exc.value.status_code == status
+
+    def test_unmapped_status_is_a_plain_api_error(self, respx_mock):
+        respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(418, json={}))
+        with pytest.raises(APIError) as exc:
+            make_client().translate("Hello", "en-tw")
+        assert type(exc.value) is APIError
+
+    def test_connection_failure_is_a_connection_error(self, respx_mock):
+        respx_mock.post(TRANSLATE_URL).mock(side_effect=httpx.ConnectError("refused"))
+        with pytest.raises(APIConnectionError) as exc:
+            make_client().translate("Hello", "en-tw")
+        assert not isinstance(exc.value, APITimeoutError)
+        assert exc.value.status_code == 0
+
+    @pytest.mark.parametrize("timeout", [httpx.ReadTimeout, httpx.ConnectTimeout])
+    def test_timeout_is_a_timeout_error(self, respx_mock, timeout):
+        respx_mock.post(TRANSLATE_URL).mock(side_effect=timeout("slow"))
+        with pytest.raises(APITimeoutError):
+            make_client().translate("Hello", "en-tw")
+
+    async def test_async_timeout_is_a_timeout_error(self, respx_mock):
+        respx_mock.post(TRANSLATE_URL).mock(side_effect=httpx.ReadTimeout("slow"))
+        with pytest.raises(APITimeoutError):
+            await make_client().atranslate("Hello", "en-tw")
+
+    @pytest.mark.parametrize(
+        ("header", "expected"),
+        [("12", 12.0), ("Wed, 21 Oct 2026 07:28:00 GMT", None), (None, None)],
+    )
+    def test_rate_limit_error_carries_retry_after(self, respx_mock, header, expected):
+        headers = {"Retry-After": header} if header else {}
+        respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(429, headers=headers))
+        with pytest.raises(RateLimitError) as exc:
+            make_client().translate("Hello", "en-tw")
+        assert exc.value.retry_after == expected
+
+    def test_none_text_is_a_service_error_not_an_attribute_error(self):
+        client = make_client()
+        with pytest.raises(TranslationError):
+            client.translate(None, "en-tw")  # type: ignore[arg-type]
+        with pytest.raises(TTSGenerationError):
+            client.synthesize(None, "twi")  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# Per-call timeout
+# ---------------------------------------------------------------------------
+
+
+def _timeout_sent(route) -> dict:
+    return route.calls.last.request.extensions["timeout"]
+
+
+class TestPerCallTimeout:
+    def test_sync_methods_send_the_call_timeout(self, respx_mock, tmp_path):
+        audio = tmp_path / "a.wav"
+        audio.write_bytes(WAV_BYTES)
+        translate = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
+        tts = respx_mock.post(TTS_URL).mock(
+            return_value=httpx.Response(200, content=WAV_BYTES, headers=AUDIO_HEADERS)
+        )
+        asr = respx_mock.post(ASR_URL).mock(return_value=httpx.Response(200, json={"text": "x"}))
+        client = make_client()
+
+        client.translate("Hello", "en-tw", timeout=2.5)
+        client.synthesize("Maakye", "twi", timeout=90)
+        client.transcribe(str(audio), "twi", timeout=120)
+
+        assert _timeout_sent(translate)["read"] == 2.5
+        assert _timeout_sent(tts)["read"] == 90
+        assert _timeout_sent(asr)["read"] == 120
+
+    async def test_async_methods_send_the_call_timeout(self, respx_mock, tmp_path):
+        audio = tmp_path / "a.wav"
+        audio.write_bytes(WAV_BYTES)
+        translate = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
+        tts = respx_mock.post(TTS_URL).mock(
+            return_value=httpx.Response(200, content=WAV_BYTES, headers=AUDIO_HEADERS)
+        )
+        asr = respx_mock.post(ASR_URL).mock(return_value=httpx.Response(200, json={"text": "x"}))
+        client = make_client()
+
+        await client.atranslate("Hello", "en-tw", timeout=2.5)
+        await client.asynthesize("Maakye", "twi", timeout=90)
+        await client.atranscribe(str(audio), "twi", timeout=120)
+
+        assert _timeout_sent(translate)["read"] == 2.5
+        assert _timeout_sent(tts)["read"] == 90
+        assert _timeout_sent(asr)["read"] == 120
+
+    def test_without_one_the_settings_timeout_applies(self, respx_mock):
+        route = respx_mock.post(TRANSLATE_URL).mock(return_value=httpx.Response(200, json="x"))
+        KhayaClient(config=Settings(api_key="k", timeout=7.5)).translate("Hello", "en-tw")
+        assert _timeout_sent(route)["read"] == 7.5
+
+
+# ---------------------------------------------------------------------------
+# ASR audio input: path, bytes or file object
+# ---------------------------------------------------------------------------
+
+
+class TestAsrAudioInput:
+    AUDIO = b"RIFF\x00\x00\x00\x00WAVE"
+
+    def _route(self, respx_mock):
+        return respx_mock.post(ASR_URL).mock(return_value=httpx.Response(200, json={"text": "hi"}))
+
+    @pytest.mark.parametrize("wrap", [bytes, bytearray, memoryview])
+    def test_bytes_are_uploaded_as_an_octet_stream(self, respx_mock, wrap):
+        route = self._route(respx_mock)
+        assert make_client().transcribe(wrap(self.AUDIO), "twi").text == "hi"
+        request = route.calls.last.request
+        assert request.content == self.AUDIO
+        assert request.headers["content-type"] == "application/octet-stream"
+
+    async def test_async_accepts_bytes(self, respx_mock):
+        route = self._route(respx_mock)
+        assert (await make_client().atranscribe(self.AUDIO, "twi")).text == "hi"
+        assert route.calls.last.request.content == self.AUDIO
+
+    def test_path_object_is_accepted(self, respx_mock, tmp_path):
+        route = self._route(respx_mock)
+        audio = tmp_path / "clip.wav"
+        audio.write_bytes(self.AUDIO)
+        make_client().transcribe(audio, "twi")
+        assert route.calls.last.request.content == self.AUDIO
+
+    def test_open_file_takes_its_type_from_its_name(self, respx_mock, tmp_path):
+        route = self._route(respx_mock)
+        audio = tmp_path / "clip.mp3"
+        audio.write_bytes(self.AUDIO)
+        with open(audio, "rb") as f:
+            make_client().transcribe(f, "twi")
+        request = route.calls.last.request
+        assert request.content == self.AUDIO
+        assert request.headers["content-type"] == "audio/mpeg"
+
+    def test_in_memory_file_is_accepted(self, respx_mock):
+        import io
+
+        route = self._route(respx_mock)
+        make_client().transcribe(io.BytesIO(self.AUDIO), "twi")
+        request = route.calls.last.request
+        assert request.content == self.AUDIO
+        assert request.headers["content-type"] == "application/octet-stream"
+
+    def test_text_mode_file_is_rejected(self, respx_mock):
+        import io
+
+        with pytest.raises(ASRTranscriptionError, match="binary mode"):
+            make_client().transcribe(io.StringIO("not audio"), "twi")  # type: ignore[arg-type]
+
+    @pytest.mark.parametrize("empty", [b"", "file"])
+    def test_empty_audio_is_rejected_before_any_request(self, respx_mock, tmp_path, empty):
+        route = self._route(respx_mock)
+        if empty == "file":
+            empty = tmp_path / "empty.wav"
+            empty.write_bytes(b"")
+        with pytest.raises(ASRTranscriptionError, match="Audio is empty"):
+            make_client().transcribe(empty, "twi")
+        assert route.call_count == 0
+
+    @pytest.mark.parametrize("bad", [None, 42])
+    def test_other_types_are_rejected(self, bad):
+        with pytest.raises(ASRTranscriptionError, match="must be a path, bytes"):
+            make_client().transcribe(bad, "twi")
+
+    def test_old_keyword_still_works_with_a_deprecation_warning(self, respx_mock, tmp_path):
+        route = self._route(respx_mock)
+        audio = tmp_path / "clip.wav"
+        audio.write_bytes(self.AUDIO)
+        with pytest.warns(DeprecationWarning, match="audio_file_path is deprecated"):
+            make_client().transcribe(audio_file_path=str(audio), language="twi")
+        assert route.calls.last.request.content == self.AUDIO
+
+    def test_both_names_at_once_is_an_error(self):
+        with (
+            pytest.warns(DeprecationWarning),
+            pytest.raises(ASRTranscriptionError, match="not both"),
+        ):
+            make_client().transcribe(self.AUDIO, "twi", audio_file_path="clip.wav")

@@ -1,7 +1,7 @@
 # Keep revs in step with uv.lock.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.3
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         args: [--fix]
@@ -10,12 +10,12 @@ repos:
         types_or: [python, pyi]
 
   - repo: https://github.com/PyCQA/isort
-    rev: 9.0.1
+    rev: 9.0.2
     hooks:
       - id: isort
 
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.4.1
+    rev: v2.5.0
     hooks:
       - id: mypy
         args: [--ignore-missing-imports]
@@ -23,6 +23,8 @@ repos:
           - pydantic>=2.10.6
           - pydantic-settings>=2.7.1
           - httpx>=0.28.1
+          # The MCP server is checked strictly too, so its types must resolve.
+          - mcp>=2.0.0,<3
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

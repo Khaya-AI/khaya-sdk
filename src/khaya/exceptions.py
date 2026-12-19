@@ -10,7 +10,9 @@ class APIError(Exception):
         status_code: HTTP status code, or 0 for transport-level failures.
         code: Machine-readable error code from the API (e.g.
             ``"VALIDATION_FAILED"``), when one was supplied.
-        details: Per-field error details from the API, when supplied.
+        details: Per-field error details from the API, when supplied. Each
+            has a ``code`` (the specific reason, e.g. ``"UNSUPPORTED_MODEL"``),
+            a ``message`` and a ``target`` (the field).
         activity_id: Server-side correlation ID. Quote this when reporting
             a problem to Khaya support.
     """
@@ -31,6 +33,19 @@ class APIError(Exception):
         self.activity_id = activity_id
         super().__init__(self.message)
 
+    @property
+    def detail_codes(self) -> list[str]:
+        """The specific reason codes in ``details``, e.g. ``["UNSUPPORTED_MODEL"]``.
+
+        A validation error has ``code="VALIDATION_FAILED"``; the reason is
+        here::
+
+            except BadRequestError as e:
+                if "UNSUPPORTED_OPTION" in e.detail_codes:
+                    ...
+        """
+        return [str(d["code"]) for d in self.details if d.get("code")]
+
     def __str__(self) -> str:
         parts = [self.message]
         if self.code:
@@ -38,20 +53,70 @@ class APIError(Exception):
         if self.activity_id:
             parts.append(f"activityId={self.activity_id}")
         for detail in self.details:
-            target, msg = detail.get("target"), detail.get("message")
-            if target and msg:
-                parts.append(f"{target}: {msg}")
-            elif msg:
-                parts.append(str(msg))
+            target, msg, code = detail.get("target"), detail.get("message"), detail.get("code")
+            text = f"{target}: {msg}" if target and msg else str(msg) if msg else ""
+            if code and text:
+                text = f"{text} ({code})"
+            if text:
+                parts.append(text)
         return " | ".join(parts)
 
 
+class APIConnectionError(APIError):
+    """The request never got an HTTP response (``status_code`` is 0).
+
+    Raised for a refused connection or DNS failure once the retries run out.
+    """
+
+
+class APITimeoutError(APIConnectionError):
+    """The request timed out.
+
+    A timeout after the request was sent is not retried: the API may still
+    have processed and billed it. Raise ``timeout`` for long audio or text.
+    """
+
+
 class AuthenticationError(APIError):
-    """Error during authentication."""
+    """The API key is missing, invalid or revoked (HTTP 401)."""
+
+
+class BadRequestError(APIError):
+    """The API rejected the request's parameters (HTTP 400 or 422).
+
+    ``details`` names each offending field. Not retried: fix the call.
+    """
+
+
+class PermissionDeniedError(APIError):
+    """The key is valid but may not do this (HTTP 403).
+
+    ``code`` says why, for example ``ROUTE_NOT_ALLOWED`` or ``SIGNUP_REQUIRED``.
+    """
+
+
+class NotFoundError(APIError):
+    """The route does not exist (HTTP 404). Check ``base_url``."""
 
 
 class RateLimitError(APIError):
-    """Error during rate limiting."""
+    """Too many requests (HTTP 429), raised once the retries run out.
+
+    Attributes:
+        retry_after: Seconds the API asked the caller to wait (its
+            ``Retry-After`` header), or None if it sent none.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        status_code: int,
+        *,
+        retry_after: float | None = None,
+        **fields: Any,
+    ):
+        super().__init__(message, status_code, **fields)
+        self.retry_after = retry_after
 
 
 class InsufficientCreditsError(APIError):
@@ -89,12 +154,12 @@ class ServerError(APIError):
 
 
 class TranslationError(APIError):
-    """Error during translation."""
+    """Bad input to ``translate()``, caught before any request is sent."""
 
 
 class TTSGenerationError(APIError):
-    """Error during TTS generation."""
+    """Bad input to ``synthesize()``, or a response that is not audio."""
 
 
 class ASRTranscriptionError(APIError):
-    """Error during ASR transcription."""
+    """Bad input to ``transcribe()``, caught before any request is sent."""

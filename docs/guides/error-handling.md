@@ -7,8 +7,13 @@ All errors in the Khaya SDK are raised as exceptions — never returned as error
 ```
 Exception
 └── APIError                  # base class for all Khaya errors
+    ├── APIConnectionError    # no response — refused connection, DNS failure
+    │   └── APITimeoutError   # the request timed out
+    ├── BadRequestError       # 400, 422 — the API rejected a parameter
     ├── AuthenticationError   # 401 — invalid or missing API key
     ├── InsufficientCreditsError  # 402 — credit balance too low for the request
+    ├── PermissionDeniedError # 403 — the key may not do this
+    ├── NotFoundError         # 404 — no such route; check base_url
     ├── PayloadTooLargeError  # 413 — request body over the size limit
     ├── UnsupportedMediaTypeError  # 415 — Content-Type not accepted
     ├── RateLimitError        # 429 — too many requests
@@ -23,9 +28,10 @@ All exceptions expose these attributes:
 | Attribute | Type | Description |
 |-----------|------|-------------|
 | `message` | `str` | Human-readable error description |
-| `status_code` | `int` | HTTP status code (0 for transport errors) |
+| `status_code` | `int` | HTTP status code (0 when there was no response) |
 | `code` | `str \| None` | Machine-readable API error code, e.g. `"VALIDATION_FAILED"` |
 | `details` | `list[dict]` | Per-field details, each with `code`, `message`, and `target` |
+| `detail_codes` | `list[str]` | The `code` of each detail: the specific reason, e.g. `["UNSUPPORTED_MODEL"]` |
 | `activity_id` | `str \| None` | Server-side correlation ID (the platform's `request_id`, or the `X-Khaya-Request-Id` header when the body has none) — quote this when reporting a problem |
 
 `str(exc)` combines all of them; `exc.message` stays the bare API message.
@@ -33,19 +39,51 @@ All exceptions expose these attributes:
 ### Using the structured fields
 
 ```python
-from khaya.exceptions import APIError
+from khaya.exceptions import APIError, BadRequestError
 
 try:
     khaya.translate("Hello", "en-zz")
+except BadRequestError as e:
+    for detail in e.details:
+        print(f"{detail['target']}: {detail['message']}")
+    # language_pair: Language combination en-zz cannot be used
 except APIError as e:
-    if e.code == "VALIDATION_FAILED":
-        for detail in e.details:
-            print(f"{detail['target']}: {detail['message']}")
-        # language_pair: Language combination en-zz cannot be used
-    elif e.activity_id:
+    if e.activity_id:
         # Server-side failure — include this ID in a support request
         print(f"Khaya failure, activityId={e.activity_id}")
 ```
+
+## Validation codes
+
+The API rejects a bad parameter with HTTP 400 and `code="VALIDATION_FAILED"`.
+The specific reason is in `details[].code`, which `detail_codes` lists:
+
+```python
+from khaya import BadRequestError, CustomTerms
+
+try:
+    khaya.translate("Good morning.", "eng-twi", custom_terms=CustomTerms(keep=["Kofi"]))
+except BadRequestError as e:
+    if "UNSUPPORTED_OPTION" in e.detail_codes:
+        print("Custom terms need a model that supports them, e.g. model='pra-mt'.")
+```
+
+| Code | Service | Meaning | What to do |
+|------|---------|---------|------------|
+| `UNSUPPORTED_MODEL` | all | No model by that name | List them with `khaya.models(service)` |
+| `UNSUPPORTED_LANGUAGE` | translation, TTS | The chosen model does not cover the language | `khaya.languages(service, model=...)` |
+| `UNSUPPORTED_LANGUAGE_PAIR` | translation | The default models have no model for that pair | Try `model="pra-mt"` |
+| `UNSUPPORTED_OPTION` | translation | `custom_terms` sent to a model without them | Use `model="pra-mt"` |
+| `CUSTOM_TERMS_TOO_LARGE` | translation | Over 500 entries in a list or 300 characters in an entry | Send fewer or shorter terms |
+| `INVALID_SPEAKER` | TTS | The voice is not available for that model and language | `khaya.speakers(language, model=...)` |
+| `TONE_MARKS_UNSUPPORTED` | TTS | The model does not read tone marks | Use `model="volta-tts"` |
+| `TEXT_TOO_LONG` | TTS | Over the model's limit | Split the text, or use `synthesize_stream()` |
+| `INVALID_REQUEST` (HTTP 422) | gateway | A malformed request, e.g. a bad model name format or too many terms | Fix the call |
+| `SERVICE_UNAVAILABLE` (HTTP 503) | gateway | Usually a brief outage of the gateway's authentication service | Retried for you; see [Server errors](#server-errors) |
+
+All of these raise `BadRequestError` and are never retried, except
+`SERVICE_UNAVAILABLE`, which is a `ServerError`. `str(e)` includes each detail
+as `target: message (code)`.
 
 ## Catching errors
 
@@ -79,8 +117,13 @@ All exceptions are available directly from `khaya`:
 ```python
 from khaya import (
     APIError,
+    APIConnectionError,
+    APITimeoutError,
+    BadRequestError,
     AuthenticationError,
     InsufficientCreditsError,
+    PermissionDeniedError,
+    NotFoundError,
     PayloadTooLargeError,
     UnsupportedMediaTypeError,
     RateLimitError,
@@ -120,6 +163,7 @@ try:
     result = khaya.translate("Hello", "en-tw")
 except RateLimitError as e:
     print(f"Still rate limited after retries: {e.message}")
+    print(e.retry_after)  # seconds from the Retry-After header, or None
 ```
 
 ### Out of credits
@@ -170,25 +214,38 @@ A 500, 502, 503 or 504 is retried. When the attempts run out the SDK raises
 still catch it. Any other 5xx is raised at once. Include `activity_id` when
 you contact support.
 
+The gateway sometimes answers a valid key with 503 `SERVICE_UNAVAILABLE`,
+"Authentication service temporarily unavailable". It is retried like any 503,
+and the next attempt usually succeeds. If it persists it raises `ServerError`
+with `code == "SERVICE_UNAVAILABLE"`, never `AuthenticationError`: your key is
+fine.
+
 ### Key not allowed on a route
 
-A key restricted to some services gets a 403 `APIError` with
+A key restricted to some services gets a `PermissionDeniedError` (403) with
 `code == "ROUTE_NOT_ALLOWED"` on the others. Free anonymous keys that have used
 their allowance get `code == "SIGNUP_REQUIRED"`.
 
 ### Transport failures
 
-Network errors (timeouts, DNS failures) are also retried automatically. After all retries fail, an `APIError` is raised with `status_code=0`:
+Connection failures (refused, DNS, connect timeout) are retried automatically. A request that times out after it was sent is not, because the API may still have processed and billed it; lookups such as `models()` are, since they cost nothing. Both have `status_code=0`:
 
 ```python
-except APIError as e:
-    if e.status_code == 0:
-        print("Network error — check your connection.")
+except APITimeoutError:
+    print("Timed out — pass a longer timeout=, e.g. for long audio.")
+except APIConnectionError:
+    print("Network error — check your connection.")
 ```
+
+`APITimeoutError` is a subclass of `APIConnectionError`, so catch it first.
+
+A stream that breaks after audio has arrived raises the same two errors,
+naming how many bytes arrived. It is never retried: see
+[Streaming](tts.md#streaming).
 
 ## Retry behaviour
 
-The SDK retries automatically on transient errors (429, 500, 502, 503, 504, and network errors) using exponential backoff with jitter. By default, 3 attempts are made.
+The SDK retries automatically on transient errors (429, 500, 502, 503, 504, and connection failures) using exponential backoff with jitter. By default, 3 attempts are made.
 
 Configure retry behaviour via [`Settings`](../api-reference/config.md):
 

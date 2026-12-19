@@ -79,6 +79,17 @@ with KhayaClient(os.environ["KHAYA_API_KEY"]) as khaya:
 
 Pass `speaker="female"`, `"male_low"` or `"male_high"` to choose a voice.
 
+### Try a newer model
+
+Each service has a newer model you can choose with `model`:
+
+```python
+with KhayaClient(os.environ["KHAYA_API_KEY"]) as khaya:
+    khaya.translate("Ina kwana?", "hau-yor", model="pra-mt")
+    khaya.transcribe("call.wav", "twi", model="birim-asr", key_terms=["Kasapreko"])
+    khaya.synthesize("Akwaaba", "twi", "female_high", model="volta-tts", audio_format="mp3")
+```
+
 ## Using the context manager
 
 The `with` statement ensures HTTP connections are closed properly. It is the recommended usage pattern:
@@ -94,9 +105,10 @@ If you manage the lifecycle yourself, call `khaya.http_client.close()`, or
 
 ## Next steps
 
-- [Translation guide](guides/translation.md) — all language pairs and tips
-- [ASR guide](guides/asr.md) — audio format requirements
-- [TTS guide](guides/tts.md) — saving and playing audio
+- [Choosing a model](guides/models.md) — the newer models and how to check which one answered
+- [Translation guide](guides/translation.md) — language pairs, direct pairs and custom terms
+- [ASR guide](guides/asr.md) — key terms, timings and audio requirements
+- [TTS guide](guides/tts.md) — voices, tone marks, MP3/OGG and streaming
 - [Error handling](guides/error-handling.md) — catch the right exception
 - [Async usage](guides/async.md) — `async with` and `await`
 - [Language reference](languages.md) — every code for all three services

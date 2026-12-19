@@ -103,3 +103,30 @@ def test_guides_link_to_the_languages_page_rather_than_copying_it():
         text = doc.read_text()
         for signature in signatures:
             assert signature not in text, f"{doc.name} carries a copy of a language table"
+
+
+# Every error code the new services return (handoff section 10) must be explained.
+NEW_ERROR_CODES = (
+    "UNSUPPORTED_MODEL",
+    "UNSUPPORTED_LANGUAGE",
+    "UNSUPPORTED_LANGUAGE_PAIR",
+    "UNSUPPORTED_OPTION",
+    "CUSTOM_TERMS_TOO_LARGE",
+    "INVALID_SPEAKER",
+    "TONE_MARKS_UNSUPPORTED",
+    "TEXT_TOO_LONG",
+    "INVALID_REQUEST",
+    "SERVICE_UNAVAILABLE",
+)
+
+
+@pytest.mark.parametrize("code", NEW_ERROR_CODES)
+def test_error_guide_explains_every_code(code):
+    guide = (REPO_ROOT / "docs" / "guides" / "error-handling.md").read_text()
+    assert f"| `{code}`" in guide
+
+
+def test_public_docs_do_not_name_the_staging_host():
+    """Staging is for Khaya's own testing; public docs must not send users there."""
+    for doc in DOC_FILES:
+        assert "staging" not in doc.read_text().lower(), doc.name
