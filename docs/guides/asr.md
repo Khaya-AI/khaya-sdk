@@ -22,7 +22,7 @@ The second argument is the **language code** of the spoken language in the audio
 | `language` | `str` | Language code of the audio (e.g. `"twi"`) |
 | `warnings` | `list[str]` | Advisories from the API, e.g. a legacy language code (see below) |
 | `timings` | `Timings \| None` | Word or segment offsets when `timestamps` is set, else `None` |
-| `model` | `str \| None` | The model that answered, e.g. `"birim-asr@2"`, or `None` if the response does not say |
+| `model` | `str \| None` | The model that answered, e.g. `"birim-asr@1"`, or `None` if the response does not say |
 
 ## Audio from memory
 
@@ -108,8 +108,8 @@ result = khaya.transcribe(
 ## Choosing a model
 
 ASR has one model today, `birim-asr`, so `model` is optional; read
-`result.model` to see which version answered (e.g. `"birim-asr@2"`). The version after `@` changes with each release, so treat it as a
-label. See [Choosing a Model](models.md).
+`result.model` to see which version answered (e.g. `"birim-asr@1"`). The version after
+`@` changes with each release, so treat it as a label. See [Choosing a Model](models.md).
 
 ## Supported languages
 

@@ -78,6 +78,53 @@ def test_config_from_env_file(tmp_path, monkeypatch):
     assert config.api_key == "from_env_file"
 
 
+def test_env_file_can_hold_other_variables(tmp_path, monkeypatch):
+    """A project's .env is shared, so other applications' lines must not crash the SDK."""
+    monkeypatch.delenv("KHAYA_API_KEY", raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text("KHAYA_API_KEY=key\nKHAYA_MODEL=other-app\nDATABASE_URL=postgres://db\n")
+
+    assert DevSettings(_env_file=str(env_file)).api_key == "key"
+
+
+def test_env_file_ignores_unprefixed_names(tmp_path, monkeypatch):
+    """An unrelated BASE_URL must not redirect the API key to another host."""
+    monkeypatch.delenv("KHAYA_BASE_URL", raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text("BASE_URL=https://elsewhere.example.com\n")
+
+    assert DevSettings(_env_file=str(env_file)).base_url == "https://api.khaya.ai"
+
+
+def test_environment_wins_over_the_env_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("KHAYA_TIMEOUT", "60")
+    env_file = tmp_path / ".env"
+    env_file.write_text("KHAYA_TIMEOUT=5\nKHAYA_RETRY_ATTEMPTS=7\n")
+
+    config = DevSettings(_env_file=str(env_file))
+
+    assert (config.timeout, config.retry_attempts) == (60, 7)
+
+
+def test_dev_settings_still_reads_dot_env_from_the_working_directory(tmp_path, monkeypatch):
+    monkeypatch.delenv("KHAYA_TIMEOUT", raising=False)
+    (tmp_path / ".env").write_text("KHAYA_TIMEOUT=45\n")
+    monkeypatch.chdir(tmp_path)
+
+    assert DevSettings().timeout == 45
+
+
+def test_dev_settings_still_rejects_invalid_values_and_unknown_arguments(tmp_path, monkeypatch):
+    monkeypatch.delenv("KHAYA_TIMEOUT", raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text("KHAYA_TIMEOUT=soon\n")
+
+    with pytest.raises(ValidationError, match="timeout"):
+        DevSettings(_env_file=str(env_file))
+    with pytest.raises(ValidationError, match="timout"):
+        DevSettings(_env_file=None, timout=5)
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------

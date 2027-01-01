@@ -1,6 +1,14 @@
+from typing import Any
+
 import httpx
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    DotEnvSettingsSource,
+    EnvSettingsSource,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 from khaya.constants import RETRY_ATTEMPTS, TIMEOUT
 
@@ -71,7 +79,39 @@ class Settings(BaseSettings):
         return {service: f"{base_url}{path}" for service, path in API_ROOTS.items()}
 
 
+class _SharedDotEnvSource(DotEnvSettingsSource):
+    """Reads ``.env`` the way the environment is read: only the SDK's own variables.
+
+    The base class treats every other line as an extra field, which
+    ``extra="forbid"`` rejects, and older releases also accept unprefixed names
+    such as ``BASE_URL``. ``dotenv_filtering`` needs pydantic-settings 2.14.
+    """
+
+    def __call__(self) -> dict[str, Any]:
+        return EnvSettingsSource.__call__(self)
+
+
 class DevSettings(Settings):
-    """`Settings` that also reads a local ``.env`` file."""
+    """`Settings` that also reads a local ``.env`` file.
+
+    The file can hold other applications' variables; they are ignored.
+    """
 
     model_config = SettingsConfigDict(env_file=".env", extra="forbid", env_prefix="KHAYA_")
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        assert isinstance(dotenv_settings, DotEnvSettingsSource)
+        shared = _SharedDotEnvSource(
+            settings_cls,
+            env_file=dotenv_settings.env_file,
+            env_file_encoding=dotenv_settings.env_file_encoding,
+        )
+        return init_settings, env_settings, shared, file_secret_settings

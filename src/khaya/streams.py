@@ -110,12 +110,13 @@ class SynthesisStream(_StreamInfo):
         model: The model that answered, from ``X-Model``, or None if the
             response does not say.
         audio_format: The format of the audio (``"wav"``, ``"mp3"`` or
-            ``"ogg"``). Streamed WAV is 16-bit PCM.
+            ``"ogg"``). Streamed WAV is 16-bit PCM, and a chunk can end halfway
+            through a sample.
         usage: Credit cost and rate limit headers, or None if none were sent.
 
     Example::
 
-        with khaya.synthesize_stream(text, "twi", model="volta-tts") as stream:
+        with khaya.synthesize_stream(text, "twi", audio_format="mp3") as stream:
             for chunk in stream:
                 player.feed(chunk)
     """
@@ -202,7 +203,7 @@ class AsyncSynthesisStream(_StreamInfo):
 
     Example::
 
-        async with khaya.asynthesize_stream(text, "twi", model="volta-tts") as stream:
+        async with khaya.asynthesize_stream(text, "twi", audio_format="mp3") as stream:
             async for chunk in stream:
                 player.feed(chunk)
     """

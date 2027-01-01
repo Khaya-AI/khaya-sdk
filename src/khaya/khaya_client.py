@@ -218,7 +218,8 @@ class KhayaClient:
 
         Takes the same arguments as `synthesize()`. Playback can start before
         the whole text is spoken, and the API accepts longer text when
-        streaming. Use ``"wav"`` or ``"mp3"``; streamed WAV is 16-bit PCM.
+        streaming. Use ``"wav"`` or ``"mp3"``. Streamed WAV is 16-bit PCM, and a
+        chunk can end halfway through a sample.
 
         The request is sent when the ``with`` block opens, so API errors are
         raised there. Nothing is retried once audio starts to arrive.
@@ -246,6 +247,8 @@ class KhayaClient:
 
     def models(self, service: Service) -> ModelCatalogue:
         """List the models a service offers.
+
+        Does not check your API key: the API answers listings for any key.
 
         Args:
             service: ``"translation"``, ``"asr"`` or ``"tts"``.
@@ -360,7 +363,7 @@ class KhayaClient:
 
         Example::
 
-            async with khaya.asynthesize_stream(text, "twi") as stream:
+            async with khaya.asynthesize_stream(text, "twi", audio_format="mp3") as stream:
                 async for chunk in stream:
                     player.feed(chunk)
         """

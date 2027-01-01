@@ -68,7 +68,7 @@ async def process(api_key: str, text: str, audio_path: str):
 the request, then read it with `async for`.
 
 ```python
-async with khaya.asynthesize_stream(text, "twi", model="volta-tts") as stream:
+async with khaya.asynthesize_stream(text, "twi", audio_format="mp3") as stream:
     async for chunk in stream:
         await player.feed(chunk)
 ```

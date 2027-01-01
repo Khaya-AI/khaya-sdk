@@ -42,8 +42,11 @@ cannot redirect your API key.
 
 ```python
 from khaya.config import DevSettings
-config = DevSettings()       # reads ./.env, then the environment
+config = DevSettings()       # reads ./.env; the environment wins
 ```
+
+The file can hold other variables too. Like the environment, anything that is
+not one of the four above is ignored.
 
 ## Custom configuration
 
