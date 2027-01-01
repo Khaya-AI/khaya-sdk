@@ -43,6 +43,11 @@ result = khaya.synthesize("Akwaaba. Wo ho te sɛn?", "twi", model="volta-tts")
 print(result.model)  # "volta-tts@1"
 ```
 
+!!! warning "Numbers on the default model"
+    `multi` skips or garbles digits: "Wo credits yɛ 500." can lose the amount,
+    with no error or warning. For amounts, dates and phone numbers, use
+    `volta-tts` or spell the number out in words.
+
 ## Voices
 
 Pass `speaker` to choose a voice. Voices depend on the model and the language:
@@ -143,6 +148,12 @@ How it behaves:
 
 Use WAV or MP3 for streaming. OGG is accepted but arrives in one piece.
 
+!!! warning "Do not feed WAV chunks straight to a PCM player"
+    The first chunk carries the WAV header, and a chunk can end halfway through
+    a 16-bit sample, which turns the rest into noise. Stream MP3 to a decoder,
+    as above, or remove the header and hold back an odd final byte until the
+    next chunk.
+
 !!! note "Streamed WAV headers"
     Streamed WAV is 16-bit PCM, and its header is sent before the length is
     known, so both size fields hold the placeholder `0xFFFFFFFF`. `save()`
@@ -153,7 +164,7 @@ Use WAV or MP3 for streaming. OGG is accepted but arrives in one piece.
 The async version is the same with `async with` and `async for`:
 
 ```python
-async with khaya.asynthesize_stream(text, "twi", model="volta-tts") as stream:
+async with khaya.asynthesize_stream(text, "twi", audio_format="mp3") as stream:
     async for chunk in stream:
         player.feed(chunk)
 ```

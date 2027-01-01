@@ -194,7 +194,7 @@ class TranscriptionResult:
         usage: Credit cost and rate limit headers from the response, or None
             if the gateway sent none.
         model: The model that answered, with its version (e.g.
-            ``"birim-asr@2"``), from the ``X-Model`` header or the response
+            ``"birim-asr@1"``), from the ``X-Model`` header or the response
             body. None when the response does not say. Treat it as a label:
             the version changes with each release.
     """
@@ -258,7 +258,7 @@ class ModelCatalogue:
     Attributes:
         models: Model names to pass as ``model``, e.g. ``["multi", "volta-tts"]``.
         default: The model used when you pass no ``model``, or None when the
-            service does not name one (translation's older per-pair models).
+            service does not name one (translation picks a model per pair).
     """
 
     models: list[str]

@@ -37,7 +37,20 @@ What can differ for calls without `model`:
 To see which model answered, check `result.model`. Translation and TTS name
 the model only when you passed one, so to keep a fixed model, or to confirm it,
 pass `model` explicitly, for example `model="multi"` for today's voice model.
-Translation's per-pair models have no name, so they cannot be pinned this way.
+A model name does not fix the version: updates under the same name still reach
+you.
+
+Translation's per-pair models have names too, such as `en-tw` for `eng-twi`:
+
+```python
+result = khaya.translate("Good morning", "eng-twi", model="en-tw")
+print(result.model)  # "en-tw@v0.51"
+```
+
+`khaya.models("translation")` does not list them, but an unknown name fails with
+`UNSUPPORTED_MODEL` and a message that does. Names can change, so handle that
+error if you pin one.
+
 `khaya.models(service).default` tells you the current default. The SDK
 changelog will note the switch when it is announced.
 
@@ -49,7 +62,7 @@ Ask the API rather than hard-coding names; they change between releases.
 khaya.models("tts")
 # ModelCatalogue(models=['multi', 'volta-tts'], default='multi')
 
-khaya.models("translation").default   # None: the per-pair models have no single name
+khaya.models("translation").default   # None: the model depends on the pair
 
 [language.code for language in khaya.languages("translation", model="pra-mt")]
 # ['eng', 'hau', 'ibo', 'twi', 'yor', ...]
@@ -62,9 +75,12 @@ khaya.speakers("twi", model="volta-tts")
 service, although the three services report them in different shapes. Each
 method has an async twin: `amodels()`, `alanguages()`, `aspeakers()`.
 
+These calls do not check your API key. The API answers them for any key, so a
+wrong one first fails on `translate()`, `transcribe()` or `synthesize()`.
+
 ## Which model answered
 
-Every result has a `model`, such as `"pra-mt@1"` or `"birim-asr@2"`. Treat it
+Every result has a `model`, such as `"pra-mt@1"` or `"birim-asr@1"`. Treat it
 as a label: the version after `@` changes with each release.
 
 ```python
